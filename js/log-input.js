@@ -87,6 +87,7 @@ function renderPriority() {
     const indicator = createLeftIndicator(idx, Boolean(item.important));
 
     const textCol = document.createElement("div");
+    textCol.style.minWidth = "0";
     const title = document.createElement("div");
     title.className = "item-title";
     title.textContent = item.label;
@@ -102,15 +103,32 @@ function renderPriority() {
     targetBadge.className = "target-pill";
     targetBadge.textContent = `達成基準：${targetQty}${item.unit}`;
 
-    const currentSpan = document.createElement("span");
-    currentSpan.textContent = `達成した数：${doneQty}${item.unit}`;
+    statusSpan.className = "status-tag" + (isDone ? " is-achieved" : " is-pending");
+    statusSpan.textContent = isDone ? "✓ 達成！" : "未達成";
 
     meta.appendChild(statusSpan);
     meta.appendChild(targetBadge);
-    meta.appendChild(currentSpan);
-
     textCol.appendChild(title);
     textCol.appendChild(meta);
+
+    if (item.detail) {
+      const toggleBtn = document.createElement("button");
+      toggleBtn.type = "button";
+      toggleBtn.className = "menu-detail-toggle";
+      toggleBtn.textContent = "詳細を見る";
+
+      const detailBox = document.createElement("div");
+      detailBox.className = "menu-detail-box";
+      detailBox.textContent = item.detail;
+
+      toggleBtn.addEventListener("click", () => {
+        const isOpen = detailBox.classList.toggle("is-open");
+        toggleBtn.textContent = isOpen ? "詳細を閉じる" : "詳細を見る";
+      });
+
+      textCol.appendChild(toggleBtn);
+      textCol.appendChild(detailBox);
+    }
 
     const leftGroup = document.createElement("div");
     leftGroup.className = "menu-left-group";
@@ -126,10 +144,14 @@ function renderPriority() {
     for (let n = 0; n <= maxVal; n++) {
       const opt = document.createElement("option");
       opt.value = String(n);
-      opt.textContent = `${n}${item.unit}`;
+      opt.textContent = String(n);
       if (n === doneQty) opt.selected = true;
       sel.appendChild(opt);
     }
+
+    const unitLabel = document.createElement("span");
+    unitLabel.className = "count-unit-label";
+    unitLabel.textContent = item.unit;
 
     sel.addEventListener("change", () => {
       counts[item.id] = Number(sel.value);
@@ -138,6 +160,7 @@ function renderPriority() {
     });
 
     box.appendChild(sel);
+    box.appendChild(unitLabel);
     card.appendChild(leftGroup);
     card.appendChild(box);
     priorityListEl.appendChild(card);
@@ -216,24 +239,101 @@ async function getLatestMenusForNewDate() {
   if (sheetMenus && sheetMenus.length > 0) {
     try {
       localStorage.setItem(STORAGE_MENUS_KEY, JSON.stringify(sheetMenus));
-    } catch (e) {}
+    } catch (e) { }
     return sheetMenus;
   }
   return local;
 }
 
 async function loadRecord(dateStr) {
-  const latestMenus = await getLatestMenusForNewDate();
-  resetToMenuSet(latestMenus);
-  renderAll();
-
-  if (!GAS_URL || GAS_URL.includes("ここにGAS")) return;
-
-  statusEl.textContent = `${dateStr} の記録を読み込んでいます...`;
   try {
-    const res = await fetch(`${GAS_URL}?date=${encodeURIComponent(dateStr)}`);
-    const json = await res.json();
-    if (json.ok && json.record) {
+    sessionStorage.setItem("selected_log_date", dateStr);
+  } catch (e) {}
+ const localMenus = loadLocalMenus();
+  resetToMenuSet(localMenus);
+
+  let hasCache = false;
+  try {
+    const cachedRaw = localStorage.getItem(`study_log_cache_${dateStr}`);
+    if (cachedRaw) {
+      const cachedState = JSON.parse(cachedRaw);
+      if (cachedState && typeof cachedState === "object") {
+        hasCache = true;
+        if (Array.isArray(cachedState.menus) && cachedState.menus.length > 0) {
+          activeMenus = cachedState.menus.map((m) => Object.assign({}, m));
+          counts = {};
+          activeMenus.forEach((item) => {
+            counts[item.id] = 0;
+          });
+        }
+        if (cachedState.hours !== undefined) hoursEl.value = String(cachedState.hours);
+        if (cachedState.mins !== undefined) minsEl.value = String(cachedState.mins);
+        if (cachedState.memo !== undefined) freeMemoEl.value = String(cachedState.memo);
+
+        if (cachedState.counts && typeof cachedState.counts === "object") {
+          const idToLabel = new Map(
+            (Array.isArray(cachedState.menus) ? cachedState.menus : []).map((m) => [
+              String(m.id),
+              m.label
+            ])
+          );
+          const countByLabel = new Map();
+          Object.keys(cachedState.counts).forEach((k) => {
+            const lbl = idToLabel.get(String(k));
+            if (lbl) countByLabel.set(lbl, Number(cachedState.counts[k]));
+          });
+
+          activeMenus.forEach((item) => {
+            const keyStr = String(item.id);
+            if (cachedState.counts[keyStr] !== undefined) {
+              counts[item.id] = Number(cachedState.counts[keyStr]);
+            } else if (cachedState.counts[item.id] !== undefined) {
+              counts[item.id] = Number(cachedState.counts[item.id]);
+            } else if (countByLabel.has(item.label)) {
+              counts[item.id] = Number(countByLabel.get(item.label));
+            }
+          });
+        }
+        if (Array.isArray(cachedState.extraItems)) {
+          extraItems = cachedState.extraItems;
+        }
+      }
+    }
+  } catch (e) {}
+
+  if (hasCache) {
+    renderAll();
+  } else {
+    priorityListEl.innerHTML = '<p class="empty-msg">読み込み中...</p>';
+    extraListEl.innerHTML = '<p class="empty-msg">読み込み中...</p>';
+  }
+
+  const hasGas = GAS_URL && !GAS_URL.includes("ここにGAS");
+  if (!hasGas) {
+    statusEl.textContent = `${dateStr} の記録を表示しています。`;
+    return;
+  }
+
+  statusEl.textContent = `${dateStr} の記録を確認中...`;
+
+  try {
+    const [sheetMenus, recordJson] = await Promise.all([
+      fetchMenusFromSheet(),
+      fetch(`${GAS_URL}?date=${encodeURIComponent(dateStr)}`).then((r) => r.json())
+    ]);
+
+    let latestMenus = localMenus;
+    if (sheetMenus && sheetMenus.length > 0) {
+      try {
+        localStorage.setItem(STORAGE_MENUS_KEY, JSON.stringify(sheetMenus));
+      } catch (e) { }
+      latestMenus = sheetMenus;
+    }
+
+    resetToMenuSet(latestMenus);
+
+    const json = recordJson;
+    if (json && json.ok && json.record) {
       const totalMin = Number(json.record.minutes || 0);
       hoursEl.value = String(Math.min(15, Math.floor(totalMin / 60)));
       const nearestMin = Math.round((totalMin % 60) / 5) * 5;
@@ -242,15 +342,52 @@ async function loadRecord(dateStr) {
 
       if (json.record.state) {
         if (Array.isArray(json.record.state.menus)) {
-          activeMenus = json.record.state.menus.map((m) => Object.assign({}, m));
+          const latestMap = new Map(latestMenus.map((m) => [m.id, m]));
+          activeMenus = json.record.state.menus.map((m) => {
+            const savedItem = Object.assign({}, m);
+            const latestItem = latestMap.get(savedItem.id);
+            if (latestItem && latestItem.updatedDate && dateStr >= latestItem.updatedDate) {
+              return Object.assign({}, latestItem);
+            }
+            return savedItem;
+          });
         }
+        if (Array.isArray(latestMenus) && latestMenus.length > 0) {
+          const existingIds = new Set(activeMenus.map((m) => m.id));
+          latestMenus.forEach((lm) => {
+            if (!existingIds.has(lm.id) && (!lm.updatedDate || dateStr >= lm.updatedDate)) {
+              activeMenus.push(Object.assign({}, lm));
+            }
+          });
+        }
+
         counts = {};
-        activeMenus.forEach((item) => {
-          counts[item.id] =
-            json.record.state.counts && json.record.state.counts[item.id] !== undefined
-              ? Number(json.record.state.counts[item.id])
-              : 0;
+        const savedCounts =
+          json.record.state.counts && typeof json.record.state.counts === "object"
+            ? json.record.state.counts
+            : {};
+        const savedMenuLabelById = new Map(
+          (Array.isArray(json.record.state.menus) ? json.record.state.menus : []).map((m) => [
+            m.id,
+            m.label
+          ])
+        );
+        const countByLabel = new Map();
+        Object.keys(savedCounts).forEach((k) => {
+          const lbl = savedMenuLabelById.get(k);
+          if (lbl) countByLabel.set(lbl, Number(savedCounts[k]));
         });
+
+        activeMenus.forEach((item) => {
+          if (savedCounts[item.id] !== undefined) {
+            counts[item.id] = Number(savedCounts[item.id]);
+          } else if (countByLabel.has(item.label)) {
+            counts[item.id] = Number(countByLabel.get(item.label));
+          } else {
+            counts[item.id] = 0;
+          }
+        });
+
         if (Array.isArray(json.record.state.extraItems)) {
           extraItems = json.record.state.extraItems;
         }
@@ -258,12 +395,15 @@ async function loadRecord(dateStr) {
       renderAll();
       statusEl.textContent = `${dateStr} の記録を表示しています。`;
     } else {
+      renderAll();
       statusEl.textContent = `${dateStr} は新規入力です。`;
     }
   } catch (err) {
-    statusEl.textContent = "読み込みに失敗しました。";
+    renderAll();
+    statusEl.textContent = "読み込みに失敗しましたが、ローカルの項目で入力できます。";
   }
 }
+    
 
 saveBtn.addEventListener("click", async () => {
   const dateVal = dateEl.value;
@@ -299,6 +439,10 @@ saveBtn.addEventListener("click", async () => {
     }
   };
 
+  try {
+    localStorage.setItem(`study_log_cache_${dateVal}`, JSON.stringify(payload.state));
+  } catch (e) {}
+
   statusEl.textContent = "保存しています...";
   try {
     await fetch(GAS_URL, {
@@ -314,10 +458,30 @@ saveBtn.addEventListener("click", async () => {
 });
 
 dateEl.addEventListener("change", () => {
-  loadRecord(dateEl.value);
+  const nextDate = dateEl.value;
+  try {
+    sessionStorage.setItem("selected_log_date", nextDate);
+  } catch (e) {}
+  if (nextDate && /^\d{4}-\d{2}-\d{2}$/.test(nextDate)) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("date", nextDate);
+    window.history.replaceState({}, "", url.toString());
+  }
+  loadRecord(nextDate);
 });
 
 initTimeSelects();
-const today = new Date().toISOString().slice(0, 10);
-dateEl.value = today;
-loadRecord(today);
+const params = new URLSearchParams(window.location.search);
+const paramDate = params.get("date");
+let savedDate = null;
+try {
+  savedDate = sessionStorage.getItem("selected_log_date");
+} catch (e) {}
+const now = new Date();
+const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+const initialDate =
+  paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate)
+    ? paramDate
+    : (savedDate && /^\d{4}-\d{2}-\d{2}$/.test(savedDate) ? savedDate : today);
+dateEl.value = initialDate;
+loadRecord(initialDate);

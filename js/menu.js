@@ -8,9 +8,18 @@ const formImpBtn = document.getElementById("form-imp-btn");
 const addBtn = document.getElementById("add-btn");
 const listEl = document.getElementById("menu-list");
 const syncStatusEl = document.getElementById("sync-status");
+const detailEl = document.getElementById("menu-detail");
 
 function setSyncStatus(msg) {
   syncStatusEl.textContent = msg;
+}
+
+function getTodayDateStr() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 }
 
 function updateFormImpButton() {
@@ -114,6 +123,7 @@ function attachSmoothLongPress(row, initialIndex) {
   };
 
   const onPointerDown = (e) => {
+    if (e.target.closest("button, input, textarea")) return;
     if (e.target.closest("button, input")) return;
     if (menus.length <= 1) return;
 
@@ -169,22 +179,15 @@ function render() {
 
   menus.forEach((item, idx) => {
     const row = document.createElement("div");
-    row.className = "menu-row" + (item.important ? " is-important" : "");
+    row.className =
+      "menu-row" +
+      (item.important ? " is-important" : "") +
+      (item.editing ? " is-editing" : "");
 
     const indicator = createLeftIndicator(idx, Boolean(item.important));
     const info = document.createElement("div");
     const actions = document.createElement("div");
     actions.className = "menu-actions";
-
-    const impBtn = document.createElement("button");
-    impBtn.type = "button";
-    impBtn.className = "btn-imp" + (item.important ? " is-active" : "");
-    impBtn.textContent = "重要";
-    impBtn.addEventListener("click", () => {
-      menus[idx].important = !menus[idx].important;
-      persistMenus(menus, setSyncStatus);
-      render();
-    });
 
     const delBtn = document.createElement("button");
     delBtn.type = "button";
@@ -197,32 +200,64 @@ function render() {
     });
 
     if (item.editing) {
+      let draftImportant = Boolean(item.important);
+
+      const makeField = (labelText, controlEl) => {
+        const wrap = document.createElement("div");
+        wrap.className = "edit-field";
+
+        const lbl = document.createElement("label");
+        lbl.textContent = labelText;
+        if (controlEl.id) lbl.htmlFor = controlEl.id;
+
+        wrap.appendChild(lbl);
+        wrap.appendChild(controlEl);
+        return wrap;
+      };
+
       const editWrap = document.createElement("div");
       editWrap.className = "edit-inline-grid";
 
       const nameInput = document.createElement("input");
       nameInput.type = "text";
+      nameInput.id = `edit-name-${idx}`;
       nameInput.className = "edit-name-input";
       nameInput.value = item.label;
-      nameInput.setAttribute("aria-label", "メニュー名");
 
       const targetInput = document.createElement("input");
       targetInput.type = "number";
       targetInput.min = "1";
+      targetInput.id = `edit-target-${idx}`;
       targetInput.className = "edit-target-input";
       targetInput.value = String(item.targetQty);
-      targetInput.setAttribute("aria-label", "達成基準");
 
       const unitInput = document.createElement("input");
       unitInput.type = "text";
+      unitInput.id = `edit-unit-${idx}`;
       unitInput.className = "edit-unit-input";
       unitInput.value = item.unit;
-      unitInput.setAttribute("aria-label", "単位");
+
+      const editImpBtn = document.createElement("button");
+      editImpBtn.type = "button";
+      editImpBtn.className = "important-toggle-form" + (draftImportant ? " is-active" : "");
+      editImpBtn.textContent = "重要";
+      editImpBtn.setAttribute("aria-pressed", String(draftImportant));
+      editImpBtn.addEventListener("click", () => {
+        draftImportant = !draftImportant;
+        editImpBtn.classList.toggle("is-active", draftImportant);
+        editImpBtn.setAttribute("aria-pressed", String(draftImportant));
+      });
+
+      const detailInput = document.createElement("textarea");
+      detailInput.id = `edit-detail-${idx}`;
+      detailInput.className = "edit-detail-input";
+      detailInput.value = item.detail || "";
 
       const commitEdit = () => {
         const nextLabel = nameInput.value.trim();
         const nextUnit = unitInput.value.trim();
         const nextTarget = Math.max(1, Number(targetInput.value || 1));
+        const nextDetail = detailInput.value.trim();
         if (!nextLabel || !nextUnit) return;
 
         menus[idx] = {
@@ -230,7 +265,8 @@ function render() {
           label: nextLabel,
           unit: nextUnit,
           targetQty: nextTarget,
-          important: Boolean(item.important)
+          important: draftImportant,
+          detail: nextDetail, updatedDate: getTodayDateStr()
         };
         persistMenus(menus, setSyncStatus);
         render();
@@ -242,20 +278,34 @@ function render() {
         });
       });
 
-      editWrap.appendChild(nameInput);
-      editWrap.appendChild(targetInput);
-      editWrap.appendChild(unitInput);
+      const subRow = document.createElement("div");
+      subRow.className = "edit-sub-row";
+      subRow.appendChild(makeField("達成基準", targetInput));
+      subRow.appendChild(makeField("単位", unitInput));
+      subRow.appendChild(makeField("", editImpBtn));
+
+      editWrap.appendChild(makeField("メニュー名", nameInput));
+      editWrap.appendChild(subRow);
+      editWrap.appendChild(makeField("詳細（任意）", detailInput));
       info.appendChild(editWrap);
 
       const saveEditBtn = document.createElement("button");
       saveEditBtn.type = "button";
-      saveEditBtn.className = "btn-edit";
-      saveEditBtn.textContent = "完了";
+      saveEditBtn.className = "btn-primary";
+      saveEditBtn.textContent = "変更する";
       saveEditBtn.addEventListener("click", commitEdit);
 
+      const cancelEditBtn = document.createElement("button");
+      cancelEditBtn.type = "button";
+      cancelEditBtn.className = "btn-cancel";
+      cancelEditBtn.textContent = "やめる";
+      cancelEditBtn.addEventListener("click", () => {
+        delete menus[idx].editing;
+        render();
+      });
+
       actions.appendChild(saveEditBtn);
-      actions.appendChild(impBtn);
-      actions.appendChild(delBtn);
+      actions.appendChild(cancelEditBtn);
     } else {
       const title = document.createElement("div");
       title.className = "menu-title";
@@ -272,6 +322,24 @@ function render() {
       info.appendChild(title);
       info.appendChild(sub);
 
+      if (item.detail) {
+        const toggleBtn = document.createElement("button");
+        toggleBtn.type = "button";
+        toggleBtn.className = "menu-detail-toggle";
+        toggleBtn.textContent = "詳細を見る";
+
+        const detailBox = document.createElement("div");
+        detailBox.className = "menu-detail-box";
+        detailBox.textContent = item.detail;
+
+        toggleBtn.addEventListener("click", () => {
+          const isOpen = detailBox.classList.toggle("is-open");
+          toggleBtn.textContent = isOpen ? "詳細を閉じる" : "詳細を見る";
+        });
+
+        info.appendChild(toggleBtn);
+        info.appendChild(detailBox);
+      }
       const editBtn = document.createElement("button");
       editBtn.type = "button";
       editBtn.className = "btn-edit";
@@ -282,7 +350,6 @@ function render() {
       });
 
       actions.appendChild(editBtn);
-      actions.appendChild(impBtn);
       actions.appendChild(delBtn);
     }
 
@@ -302,6 +369,7 @@ addBtn.addEventListener("click", () => {
   const label = nameEl.value.trim();
   const unit = unitEl.value.trim();
   const targetQty = Math.max(1, Number(targetEl.value || 1));
+  const detail = detailEl ? detailEl.value.trim() : "";
   if (!label || !unit) return;
 
   menus.push({
@@ -309,13 +377,15 @@ addBtn.addEventListener("click", () => {
     label: label,
     unit: unit,
     targetQty: targetQty,
-    important: formImportant
+    important: formImportant,
+    detail: detail, updatedDate: getTodayDateStr()
   });
 
   persistMenus(menus, setSyncStatus);
   nameEl.value = "";
   targetEl.value = "1";
   unitEl.value = "";
+  if (detailEl) detailEl.value = "";
   formImportant = false;
   updateFormImpButton();
   render();
@@ -330,7 +400,7 @@ async function initMenus() {
     menus = sheetMenus;
     try {
       localStorage.setItem(STORAGE_MENUS_KEY, JSON.stringify(menus));
-    } catch (e) {}
+    } catch (e) { }
     render();
   }
 }

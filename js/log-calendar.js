@@ -1,0 +1,260 @@
+(() => {
+    const yearSelectEl = document.getElementById("cal-year");
+    const monthSelectEl = document.getElementById("cal-month");
+    const headingEl = document.getElementById("cal-heading");
+    const gridEl = document.getElementById("calendar-grid");
+    const statusEl = document.getElementById("cal-status");
+
+    if (!yearSelectEl || !monthSelectEl || !headingEl || !gridEl) {
+        return;
+    }
+
+    const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+    const START_YEAR = 2025;
+    const START_MONTH_INDEX0 = 0; // 2025年1月
+
+    let currentRecordsMap = {};
+    let latestMenusCache = null;
+
+    function formatDateKey(year, monthIndex0, day) {
+        const y = String(year);
+        const m = String(monthIndex0 + 1).padStart(2, "0");
+        const d = String(day).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+    }
+
+    function formatMonthKey(year, monthIndex0) {
+        const y = String(year);
+        const m = String(monthIndex0 + 1).padStart(2, "0");
+        return `${y}-${m}`;
+    }
+
+    function getMaxYearMonth() {
+        const now = new Date();
+        return {
+            year: now.getFullYear(),
+            monthIndex0: now.getMonth()
+        };
+    }
+
+    function populateMonthSelect(selectedYear, preferredMonthIndex0) {
+        const maxYM = getMaxYearMonth();
+        const minMonth = selectedYear === START_YEAR ? START_MONTH_INDEX0 : 0;
+        const maxMonth = selectedYear === maxYM.year ? maxYM.monthIndex0 : 11;
+
+        monthSelectEl.innerHTML = "";
+        for (let m = minMonth; m <= maxMonth; m++) {
+            const opt = document.createElement("option");
+            opt.value = String(m);
+            opt.textContent = `${m + 1}月`;
+            monthSelectEl.appendChild(opt);
+        }
+
+        const clampedMonth = Math.min(Math.max(preferredMonthIndex0, minMonth), maxMonth);
+        monthSelectEl.value = String(clampedMonth);
+    }
+
+    function initYearMonthSelects(initialYear, initialMonthIndex0) {
+        const maxYM = getMaxYearMonth();
+        const clampedInitialYear = Math.min(Math.max(initialYear, START_YEAR), maxYM.year);
+
+        yearSelectEl.innerHTML = "";
+        for (let y = START_YEAR; y <= maxYM.year; y++) {
+            const opt = document.createElement("option");
+            opt.value = String(y);
+            opt.textContent = `${y}年`;
+            if (y === clampedInitialYear) opt.selected = true;
+            yearSelectEl.appendChild(opt);
+        }
+
+        populateMonthSelect(clampedInitialYear, initialMonthIndex0);
+    }
+
+    function evaluateRecordStatus(record) {
+        if (!record) return null;
+
+        const state = record.state && typeof record.state === "object" ? record.state : {};
+        const menus = Array.isArray(state.menus) && state.menus.length > 0
+            ? state.menus
+            : (Array.isArray(latestMenusCache) ? latestMenusCache : []);
+        const counts = state.counts && typeof state.counts === "object" ? state.counts : {};
+
+        let achievedCount = 0;
+        let totalCount = menus.length;
+
+        if (menus.length > 0) {
+            menus.forEach((m) => {
+                const target = Number(m.targetQty || 1);
+                const current = Number(counts[m.id] || 0);
+                if (current >= target) {
+                    achievedCount += 1;
+                }
+            });
+        } else if (typeof record.completedItems === "string" && record.completedItems.trim() !== "") {
+            achievedCount = record.completedItems.split(" / ").filter(Boolean).length;
+            totalCount = achievedCount;
+        }
+
+        const isAllComplete = totalCount > 0 && achievedCount >= totalCount;
+
+        return {
+            topText: "記録済",
+            subText: isAllComplete ? "全項目達成！" : `（${achievedCount}項目達成）`,
+            isAllComplete
+        };
+    }
+
+    function renderCalendar(year, monthIndex0) {
+        headingEl.textContent = `${year}年${monthIndex0 + 1}月`;
+        gridEl.innerHTML = "";
+
+        const now = new Date();
+        const todayKey = formatDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+
+        WEEKDAYS.forEach((w, idx) => {
+            const dow = document.createElement("div");
+            dow.className = "calendar-dow" + (idx === 0 ? " is-sun" : idx === 6 ? " is-sat" : "");
+            dow.textContent = w;
+            gridEl.appendChild(dow);
+        });
+
+        const firstDayOfWeek = new Date(year, monthIndex0, 1).getDay();
+        const daysInMonth = new Date(year, monthIndex0 + 1, 0).getDate();
+
+        for (let b = 0; b < firstDayOfWeek; b++) {
+            const blank = document.createElement("div");
+            blank.className = "calendar-cell is-empty";
+            gridEl.appendChild(blank);
+        }
+
+        for (let day = 1; day <= daysInMonth; day++) {
+            const dateKey = formatDateKey(year, monthIndex0, day);
+            const dowIndex = new Date(year, monthIndex0, day).getDay();
+            const info = evaluateRecordStatus(currentRecordsMap[dateKey]);
+
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className =
+                "calendar-cell calendar-day" +
+                (dowIndex === 0 ? " is-sun" : dowIndex === 6 ? " is-sat" : "") +
+                (dateKey === todayKey ? " is-today" : "") +
+                (info && info.isAllComplete ? " is-complete" : "");
+            btn.setAttribute("aria-label", `${year}年${monthIndex0 + 1}月${day}日の記録を開く`);
+
+            const numSpan = document.createElement("span");
+            numSpan.className = "calendar-day-num";
+            numSpan.textContent = String(day);
+            btn.appendChild(numSpan);
+
+            if (info) {
+                const isMobile = window.innerWidth <= 600;
+                const badgeWrap = document.createElement("div");
+                badgeWrap.className = "calendar-badge";
+
+                const topLine = document.createElement("span");
+                topLine.className = "calendar-badge-main";
+                topLine.textContent = info.topText;
+                badgeWrap.appendChild(topLine);
+
+                if (!isMobile) {
+                    const subLine = document.createElement("span");
+                    subLine.className =
+                        "calendar-badge-sub" + (info.isAllComplete ? " is-all-complete-text" : "");
+                    subLine.textContent = info.subText;
+                    badgeWrap.appendChild(subLine);
+                }
+
+                btn.appendChild(badgeWrap);
+            }
+
+            btn.addEventListener("click", () => {
+                window.location.href = `log-input.html?date=${encodeURIComponent(dateKey)}`;
+            });
+
+            gridEl.appendChild(btn);
+        }
+    }
+
+    async function fetchMonthData(year, monthIndex0) {
+        const monthKey = formatMonthKey(year, monthIndex0);
+        const cacheKey = `study_log_month_${monthKey}`;
+
+        try {
+            const cachedRaw = localStorage.getItem(cacheKey);
+            if (cachedRaw) {
+                const cachedRecords = JSON.parse(cachedRaw);
+                if (cachedRecords && typeof cachedRecords === "object") {
+                    currentRecordsMap = cachedRecords;
+                }
+            }
+        } catch (e) { }
+
+        renderCalendar(year, monthIndex0);
+        if (statusEl) {
+            statusEl.textContent = `${monthKey} の記録を読み込み中...`;
+        }
+
+        if (typeof GAS_URL !== "string" || !GAS_URL) {
+            if (statusEl) {
+                statusEl.textContent = "日付を選ぶと学習記録の入力・変更画面に移動します。";
+            }
+            return;
+        }
+
+        try {
+            const promises = [
+                fetch(`${GAS_URL}?month=${encodeURIComponent(monthKey)}`).then((r) => r.json())
+            ];
+            if (!latestMenusCache) {
+                promises.push(fetch(`${GAS_URL}?type=menus`).then((r) => r.json()));
+            }
+
+            const results = await Promise.all(promises);
+            const monthJson = results[0];
+            if (results[1] && results[1].ok && Array.isArray(results[1].menus)) {
+                latestMenusCache = results[1].menus;
+            }
+
+            currentRecordsMap = monthJson && monthJson.ok && monthJson.records ? monthJson.records : {};
+            try {
+                localStorage.setItem(cacheKey, JSON.stringify(currentRecordsMap));
+            } catch (e) { }
+            renderCalendar(year, monthIndex0);
+
+            if (statusEl) {
+                statusEl.textContent = "日付を選ぶと学習記録の入力・変更画面に移動します。";
+            }
+        } catch (err) {
+            currentRecordsMap = {};
+            renderCalendar(year, monthIndex0);
+            if (statusEl) {
+                statusEl.textContent = "記録の読み込みに失敗しましたが、日付選択から入力できます。";
+            }
+        }
+    }
+
+    function handleYearChange() {
+        const y = Number(yearSelectEl.value);
+        const currentM = Number(monthSelectEl.value);
+        populateMonthSelect(y, currentM);
+        fetchMonthData(y, Number(monthSelectEl.value));
+    }
+
+    function handleMonthChange() {
+        const y = Number(yearSelectEl.value);
+        const m = Number(monthSelectEl.value);
+        fetchMonthData(y, m);
+    }
+
+    yearSelectEl.addEventListener("change", handleYearChange);
+    monthSelectEl.addEventListener("change", handleMonthChange);
+
+    const today = new Date();
+    initYearMonthSelects(today.getFullYear(), today.getMonth());
+    fetchMonthData(Number(yearSelectEl.value), Number(monthSelectEl.value));
+    window.addEventListener("pageshow", (event) => {
+        if (event.persisted) {
+            fetchMonthData(Number(yearSelectEl.value), Number(monthSelectEl.value), true);
+        }
+    });
+})();

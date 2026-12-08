@@ -1,4 +1,4 @@
-const GAS_URL = "https://script.google.com/macros/s/AKfycbxjcYgcfSRyYwYQkEO3Nj0woNtHPm2tporYCGpLIXIwBr4y7MIzYRrIdZZFRbLhNTGr/exec";
+const GAS_URL = "https://script.google.com/macros/s/AKfycbx6yllqb1mYnu-gXhfe0Cf6TSuYF-H4Doy2KTj3rDHDSWhMeqd34jHlRwXcW5bn3oZw/exec";
 const STORAGE_MENUS_KEY = "study_log_menus_v2";
 
 // ★スロット＋丸数字バッジのDOMを生成する
@@ -31,7 +31,9 @@ function sanitizeMenusForSave(list) {
     label: String(m.label || ""),
     unit: String(m.unit || ""),
     targetQty: clampPositiveInt(m.targetQty, 1),
-    important: Boolean(m.important)
+    important: Boolean(m.important),
+    detail: String(m.detail || ""),
+    updatedDate: String(m.updatedDate || "")
   }));
 }
 

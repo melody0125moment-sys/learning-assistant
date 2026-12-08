@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>学習カレンダー</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/sp.css" media="(max-width: 640px)" />
+</head>
+<body>
+  <div id="header-placeholder"></div>
+
+  <div class="container">
+    <div class="page-head">
+      <h1>学習カレンダー</h1>
+    </div>
+
+    <div class="card">
+      <div class="calendar-picker">
+        <div class="calendar-picker-group">
+          <label for="cal-year">年</label>
+          <select id="cal-year" aria-label="年"></select>
+        </div>
+
+        <div class="calendar-picker-group">
+          <label for="cal-month">月</label>
+          <select id="cal-month" aria-label="月"></select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 id="cal-heading"></h2>
+      <div id="calendar-grid" class="calendar-grid"></div>
+      <p id="cal-status" class="sub-caption"></p>
+    </div>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script src="js/log-calendar.js"></script>
+</body>
+</html>

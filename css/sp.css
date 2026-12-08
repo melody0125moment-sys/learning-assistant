@@ -84,3 +84,149 @@ body {
 .global-menu {
   width: min(280px, 82vw);
 }
+
+/* メニュー追加・編集のスマホレイアウト調整 */
+/* メニュー追加・編集のスマホレイアウト調整 */
+.add-grid.add-grid-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.add-fields {
+  width: 100%;
+}
+
+.add-actions {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.add-grid .btn-primary {
+  width: 100%;
+  min-width: 0;
+}
+
+/* 達成基準をコンパクトにして単位の横幅を広げる */
+.edit-sub-row {
+  grid-template-columns: 64px 1fr auto;
+  gap: 6px;
+}
+
+/* 編集モード時もスマホでは追加フォームと同じ入力高さ・レイアウトにし、ボタンを中央配置 */
+.menu-row.is-editing {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.menu-row.is-editing .menu-left-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+}
+
+.menu-row.is-editing .menu-left-group > div {
+  flex: 0 0 auto;
+}
+
+.menu-row.is-editing .edit-name-input,
+.menu-row.is-editing .edit-target-input,
+.menu-row.is-editing .edit-unit-input {
+  height: 36px;
+  min-height: 0;
+  flex: 0 0 auto;
+}
+
+.menu-row.is-editing .menu-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.menu-row.is-editing .menu-actions .btn-primary,
+.menu-row.is-editing .menu-actions .btn-cancel {
+  min-width: 108px;
+  padding: 9px 18px;
+  text-align: center;
+}
+
+.sp-only-br {
+  display: inline;
+}
+
+
+/* 学習記録画面（スマホ）：縦方向の余白をゆったり確保 */
+.item-card {
+  gap: 10px;
+}
+
+.item-title {
+  margin-bottom: 6px;
+  line-height: 2;
+}
+
+.item-meta {
+  gap: 8px;
+  row-gap: 6px;
+  line-height: 1.45;
+}
+
+.item-card .count-box {
+  margin-top: 4px;
+}
+
+.list-caption,
+.help-text {
+  line-height: 1.65;
+}
+
+.calendar-grid {
+  gap: 4px;
+}
+
+.calendar-cell {
+  min-height: 48px;
+}
+
+.calendar-day {
+  padding: 6px;
+  border-radius: 8px;
+}
+
+/* 日付セルをすべて同じ大きさ・高さにそろえる */
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.calendar-day {
+  min-height: 52px;
+  padding: 4px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.calendar-day-num {
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.calendar-badge {
+  font-size: 0.6rem;
+  line-height: 1.2;
+  padding: 2px 3px;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
