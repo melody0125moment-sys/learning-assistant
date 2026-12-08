@@ -1,0 +1,200 @@
+const GAS_URL = "https://script.google.com/macros/s/AKfycbxjcYgcfSRyYwYQkEO3Nj0woNtHPm2tporYCGpLIXIwBr4y7MIzYRrIdZZFRbLhNTGr/exec";
+const STORAGE_MENUS_KEY = "study_log_menus_v2";
+
+// ★スロット＋丸数字バッジのDOMを生成する
+function createLeftIndicator(index, important) {
+  const wrap = document.createElement("div");
+  wrap.className = "menu-left";
+
+  const starSlot = document.createElement("span");
+  starSlot.className = "star-slot";
+  starSlot.textContent = important ? "★" : "";
+
+  const circle = document.createElement("span");
+  circle.className = "rank-badge";
+  circle.textContent = String(index + 1);
+
+  wrap.appendChild(starSlot);
+  wrap.appendChild(circle);
+  return wrap;
+}
+
+function clampPositiveInt(value, fallback = 1) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 1) return fallback;
+  return Math.floor(num);
+}
+
+function sanitizeMenusForSave(list) {
+  return (Array.isArray(list) ? list : []).map((m) => ({
+    id: String(m.id || ""),
+    label: String(m.label || ""),
+    unit: String(m.unit || ""),
+    targetQty: clampPositiveInt(m.targetQty, 1),
+    important: Boolean(m.important)
+  }));
+}
+
+function loadLocalMenus() {
+  try {
+    const raw = localStorage.getItem(STORAGE_MENUS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return sanitizeMenusForSave(parsed);
+    }
+  } catch (e) {}
+  return [];
+}
+
+async function persistMenus(list, onStatus) {
+  const cleanList = sanitizeMenusForSave(list);
+  try {
+    localStorage.setItem(STORAGE_MENUS_KEY, JSON.stringify(cleanList));
+  } catch (e) {}
+
+  if (!GAS_URL || GAS_URL.includes("ここにGAS")) return;
+  if (typeof onStatus === "function") {
+    onStatus("スプレッドシートへ同期しています...");
+  }
+
+  try {
+    await fetch(GAS_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "saveMenus", menus: cleanList })
+    });
+    if (typeof onStatus === "function") {
+      onStatus("メニューシートと同期しました。");
+    }
+  } catch (err) {
+    if (typeof onStatus === "function") {
+      onStatus("シート同期中にエラーが発生しました。");
+    }
+  }
+}
+
+async function fetchMenusFromSheet() {
+  if (!GAS_URL || GAS_URL.includes("ここにGAS")) return null;
+  try {
+    const res = await fetch(`${GAS_URL}?type=menus`);
+    const json = await res.json();
+    if (json.ok && Array.isArray(json.menus)) {
+      return sanitizeMenusForSave(json.menus);
+    }
+  } catch (e) {}
+  return null;
+}
+
+// 共通パーツを読み込む関数
+function loadComponent(id, file) {
+  const placeholder = document.getElementById(id);
+  if (!placeholder) return Promise.resolve();
+  if (id === "header-placeholder" && document.querySelector(".site-header")) {
+    return Promise.resolve();
+  }
+
+  return fetch(file)
+    .then((response) => {
+      if (!response.ok) throw new Error(`${file} の読み込みに失敗しました`);
+      return response.text();
+    })
+    .then((data) => {
+      placeholder.innerHTML = data;
+    })
+    .catch((error) => console.error(error));
+}
+
+function initHeaderMenu() {
+  const hamburgerBtn =
+    document.getElementById("menuToggle") ||
+    document.getElementById("hamburgerBtn") ||
+    document.querySelector(".menu-toggle");
+  const globalMenu = document.getElementById("globalMenu");
+  const menuOverlay = document.getElementById("menuOverlay");
+  const menuIcon = document.getElementById("menuIcon");
+
+  if (!hamburgerBtn || !globalMenu) return;
+
+  const currentPath = window.location.pathname.split("/").pop() || "index.html";
+  globalMenu.querySelectorAll("a").forEach((link) => {
+    const hrefFile = (link.getAttribute("href") || "").split("#")[0];
+    if (hrefFile && hrefFile === currentPath) {
+      link.classList.add("is-current");
+    }
+  });
+
+  const syncIcon = (isOpen) => {
+    if (menuIcon) {
+      menuIcon.className = isOpen ? "fa-solid fa-xmark" : "fa-solid fa-bars";
+    }
+  };
+
+  const setMenuOpen = (open) => {
+    hamburgerBtn.classList.toggle("active", open);
+    globalMenu.classList.toggle("active", open);
+    if (menuOverlay) menuOverlay.classList.toggle("active", open);
+    hamburgerBtn.setAttribute("aria-expanded", String(open));
+    hamburgerBtn.setAttribute("aria-label", open ? "メニューを閉じる" : "メニューを開く");
+    document.body.style.overflow = open ? "hidden" : "";
+    syncIcon(open);
+  };
+
+  const toggleMenu = () => {
+    setMenuOpen(!globalMenu.classList.contains("active"));
+  };
+
+  hamburgerBtn.addEventListener("click", toggleMenu);
+
+  if (menuOverlay) {
+    menuOverlay.addEventListener("click", () => setMenuOpen(false));
+  }
+
+  globalMenu.querySelectorAll("a").forEach((link) => {
+    link.addEventListener("click", () => setMenuOpen(false));
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") setMenuOpen(false);
+  });
+}
+
+function initScrollTopButton() {
+  let topBtn = document.querySelector(".page-top-btn") || document.getElementById("scroll-top-btn");
+  if (!topBtn) {
+    topBtn = document.createElement("button");
+    topBtn.id = "scroll-top-btn";
+    topBtn.type = "button";
+    topBtn.className = "scroll-top-btn";
+    topBtn.setAttribute("aria-label", "ページ上部へ戻る");
+    topBtn.textContent = "↑";
+    document.body.appendChild(topBtn);
+  }
+
+  topBtn.addEventListener("click", (e) => {
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  if (topBtn.classList.contains("scroll-top-btn")) {
+    const toggleVisibility = () => {
+      topBtn.classList.toggle("is-visible", window.scrollY > 240);
+    };
+    window.addEventListener("scroll", toggleVisibility, { passive: true });
+    toggleVisibility();
+  }
+}
+
+if ("scrollRestoration" in history) {
+  history.scrollRestoration = "manual";
+}
+
+window.addEventListener("load", () => {
+  window.scrollTo(0, 0);
+});
+
+document.addEventListener("DOMContentLoaded", async () => {
+  await loadComponent("header-placeholder", "header.html");
+  initHeaderMenu();
+  initScrollTopButton();
+});

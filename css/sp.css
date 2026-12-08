@@ -1,0 +1,86 @@
+body {
+  padding: 16px 12px 64px;
+}
+
+.card {
+  padding: 14px;
+}
+
+.add-grid {
+  grid-template-columns: 1fr 1fr;
+}
+
+.add-grid .span-full {
+  grid-column: 1 / -1;
+}
+
+.menu-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.menu-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.edit-name-input,
+.edit-target-input,
+.edit-unit-input {
+  width: 100%;
+  flex: 1 1 80px;
+}
+
+.top-row {
+  grid-template-columns: 1fr;
+}
+
+.item-card,
+.extra-item-card {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.count-box,
+.extra-item-actions {
+  justify-content: flex-end;
+}
+.nav-links {
+  bottom: 0;
+  max-width: none;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.nav-item {
+  padding: 14px 16px;
+  font-size: 15px;
+}
+
+.nav-links.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.nav-item:hover,
+.nav-item.is-current {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
+.header-container {
+  padding: 12px 16px;
+}
+
+.global-menu {
+  width: min(280px, 82vw);
+}

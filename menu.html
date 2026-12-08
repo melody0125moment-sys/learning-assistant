@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>メニュー管理</title>
+ <link rel="stylesheet" href="css/style.css" />
+<link rel="stylesheet" href="css/sp.css" media="(max-width: 640px)" />
+</head>
+<body>
+  <div id="header-placeholder"></div>
+  <div class="container">
+    <div class="header-row">
+      <h1>メニュー管理</h1>
+      <a href="index.html" class="nav-link">記録ページへ</a>
+    </div>
+
+    <div class="card">
+      <h2>メニュー追加</h2>
+      <p class="sub-caption">メニュー名、達成基準、単位を入力して追加してください。</p>
+      <div class="add-grid">
+        <div class="span-full">
+          <label for="menu-name">メニュー名</label>
+          <input id="menu-name" type="text" />
+        </div>
+        <div>
+          <label for="menu-target">達成基準</label>
+          <input id="menu-target" type="number" min="1" value="1" />
+        </div>
+        <div>
+          <label for="menu-unit">単位</label>
+          <input id="menu-unit" type="text" />
+        </div>
+        <button id="form-imp-btn" type="button" class="important-toggle-form" aria-pressed="false">重要</button>
+        <button id="add-btn" type="button" class="btn-primary span-full">追加</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>メニュー一覧</h2>
+      <p class="list-caption">
+        上が優先度高めの並び順になります。<br />
+        カードを長押しして移動させると並び替えられます。<br />
+        ここで変更した内容は、変更を実施した日の記録から反映されます。
+      </p>
+      <div id="menu-list" class="menu-list"></div>
+      <div id="sync-status"></div>
+    </div>
+  </div>
+
+ <script src="js/common.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/menu.js"></script>
+</body>
+</html>

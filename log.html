@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>学習記録</title>
+  <link rel="stylesheet" href="css/style.css" />
+<link rel="stylesheet" href="css/sp.css" media="(max-width: 640px)" />
+</head>
+<body>
+  <div id="header-placeholder"></div>
+
+  <div class="container">
+
+  <div class="container">
+    <div class="page-head">
+      <h1>学習記録</h1>
+    </div>
+
+    <div class="card">
+      <div class="top-row">
+        <div>
+          <label for="log-date">日付</label>
+          <input id="log-date" type="date" />
+        </div>
+        <div>
+          <label>学習時間</label>
+          <div class="time-inputs">
+            <div class="time-unit">
+              <select id="study-hours" aria-label="時間"></select>
+              <span>時間</span>
+            </div>
+            <div class="time-unit">
+              <select id="study-mins" aria-label="分"></select>
+              <span>分</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>学習優先順位</h2>
+      <div id="priority-list" class="item-stack"></div>
+      <p class="list-footer-note">
+        上が優先度高めの並び順になります。達成基準を満たすと色がつき、基準を超えた分は下の「追加でやったこと」に表示されます。
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>追加でやったこと</h2>
+      <div id="extra-list" class="item-stack"></div>
+    </div>
+
+    <div class="card">
+      <h2>メモ</h2>
+      <textarea id="free-memo" rows="4"></textarea>
+    </div>
+
+    <button id="save-btn" type="button" class="btn-save">保存する</button>
+    <p id="status"></p>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script src="js/log.js"></script>
+</body>
+</html>
