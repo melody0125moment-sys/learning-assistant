@@ -46,7 +46,7 @@
         for (let m = minMonth; m <= maxMonth; m++) {
             const opt = document.createElement("option");
             opt.value = String(m);
-            opt.textContent = `${m + 1}月`;
+            opt.textContent = String(m + 1);
             monthSelectEl.appendChild(opt);
         }
 
@@ -62,7 +62,7 @@
         for (let y = START_YEAR; y <= maxYM.year; y++) {
             const opt = document.createElement("option");
             opt.value = String(y);
-            opt.textContent = `${y}年`;
+            opt.textContent = String(y);
             if (y === clampedInitialYear) opt.selected = true;
             yearSelectEl.appendChild(opt);
         }

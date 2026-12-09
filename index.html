@@ -14,21 +14,43 @@
   <div id="header-placeholder"></div>
 
   <main class="container home-container">
-    <section class="card home-hero">
-      <p id="home-date-label" class="home-date"></p>
-      <h1 class="home-title">本日の学習進捗</h1>
-      <div class="home-summary-grid">
-        <div class="home-stat">
-          <span class="home-stat-label">本日の計測時間</span>
-          <strong id="home-timer-total" class="home-stat-value">0時間0分</strong>
+    <div class="home-top-split">
+      <section class="card home-hero home-hero--compact">
+        <div class="home-hero-head">
+          <h1 class="home-title">本日の学習進捗</h1>
+          <p id="home-date-label" class="home-date"></p>
         </div>
-        <div class="home-stat">
-          <span class="home-stat-label">達成項目数</span>
-          <strong id="home-achievement-value" class="home-stat-value">0/0項目</strong>
-          <span id="home-achievement-badge" class="home-stat-badge" hidden></span>
+        <div class="home-summary-grid">
+          <div class="home-stat">
+            <span class="home-stat-label">本日の計測時間</span>
+            <strong id="home-timer-total" class="home-stat-value">0時間0分</strong>
+          </div>
+          <div class="home-stat">
+            <span class="home-stat-label">達成項目数</span>
+            <strong id="home-achievement-value" class="home-stat-value">0/0項目</strong>
+            <span id="home-achievement-badge" class="home-stat-badge" hidden></span>
+          </div>
         </div>
-      </div>
-    </section>
+
+      </section>
+
+      <section class="card home-period-card" aria-label="期間サマリー">
+        <div class="home-period-head">
+          <h2 class="home-period-title">期間サマリー</h2>
+          <a href="status.html" class="home-period-link">詳しく見る</a>
+        </div>
+        <div class="home-period-grid">
+          <div class="home-period-box">
+            <span class="home-period-label">今週の合計</span>
+            <strong id="home-week-total" class="home-period-value">-</strong>
+          </div>
+          <div class="home-period-box">
+            <span class="home-period-label">今月の合計</span>
+            <strong id="home-month-total" class="home-period-value">-</strong>
+          </div>
+        </div>
+      </section>
+    </div>
 
     <section class="home-menu-section" aria-label="機能メニュー">
       <div class="home-menu-grid">
@@ -45,6 +67,11 @@
         <a id="home-today-log-link" href="log-input.html" class="card home-nav-card">
           <span class="home-nav-icon" aria-hidden="true"><i class="fa-solid fa-file-pen"></i></span>
           <span class="home-nav-title">本日の学習記録</span>
+        </a>
+
+        <a href="status.html" class="card home-nav-card">
+          <span class="home-nav-icon" aria-hidden="true"><i class="fa-solid fa-signal"></i></span>
+          <span class="home-nav-title">学習サマリー</span>
         </a>
 
         <a href="menu.html" class="card home-nav-card">

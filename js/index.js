@@ -183,3 +183,117 @@ if (homeTodayLogLinkEl) {
 
 renderHomeSummary(todayStr);
 syncHomeFromSheet(todayStr);
+
+(() => {
+  const weekEl = document.getElementById("home-week-total");
+  const monthEl = document.getElementById("home-month-total");
+  if (!weekEl && !monthEl) return;
+
+  const gasUrl = typeof GAS_URL !== "undefined" ? GAS_URL : "";
+
+  function formatMins(totalMins) {
+    const safe = Math.max(0, Math.floor(Number(totalMins) || 0));
+    return `${Math.floor(safe / 60)}時間${safe % 60}分`;
+  }
+
+  function toYmd(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function toYm(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  }
+
+  function parseYmd(str) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(str || "").trim());
+    if (!m) return null;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+
+  function getWeekRange(todayObj) {
+    const day = todayObj.getDay();
+    const diffToMon = day === 0 ? -6 : 1 - day;
+    const start = new Date(todayObj.getFullYear(), todayObj.getMonth(), todayObj.getDate() + diffToMon);
+    const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+    return { start, end };
+  }
+
+  function extractMins(rawMinutes, stateObj) {
+    const st = stateObj && typeof stateObj === "object" ? stateObj : {};
+    if (st.hours !== undefined || st.mins !== undefined) {
+      const m = Number(st.hours || 0) * 60 + Number(st.mins || 0);
+      return Number.isFinite(m) && m > 0 ? m : 0;
+    }
+    const m = Number(rawMinutes || 0);
+    return Number.isFinite(m) && m > 0 ? m : 0;
+  }
+
+  function collectLocalMinsMap() {
+    const map = new Map();
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || !key.startsWith("study_log_cache_")) continue;
+        const dateStr = key.replace("study_log_cache_", "");
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) continue;
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        const state = JSON.parse(raw);
+        map.set(dateStr, extractMins(0, state));
+      }
+    } catch (e) {}
+    return map;
+  }
+
+  function renderTotals(minsMap) {
+    const now = new Date();
+    const todayObj = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const { start, end } = getWeekRange(todayObj);
+    const curY = todayObj.getFullYear();
+    const curM = todayObj.getMonth();
+
+    let weekSum = 0;
+    let monthSum = 0;
+
+    minsMap.forEach((mins, dateStr) => {
+      const d = parseYmd(dateStr);
+      if (!d) return;
+      if (d >= start && d <= end) weekSum += mins;
+      if (d.getFullYear() === curY && d.getMonth() === curM) monthSum += mins;
+    });
+
+    if (weekEl) weekEl.textContent = formatMins(weekSum);
+    if (monthEl) monthEl.textContent = formatMins(monthSum);
+  }
+
+  async function syncHomePeriodTotals() {
+    const minsMap = collectLocalMinsMap();
+    renderTotals(minsMap);
+
+    if (!gasUrl || gasUrl.includes("ここにGAS")) return;
+
+    const now = new Date();
+    const todayObj = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const { start, end } = getWeekRange(todayObj);
+    const targetMonths = Array.from(new Set([toYm(todayObj), toYm(start), toYm(end)]));
+
+    await Promise.all(
+      targetMonths.map(async (ym) => {
+        try {
+          const res = await fetch(`${gasUrl}?month=${encodeURIComponent(ym)}`);
+          const json = await res.json();
+          if (json && json.ok && json.records && typeof json.records === "object") {
+            Object.entries(json.records).forEach(([dateStr, rec]) => {
+              if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !rec) return;
+              minsMap.set(dateStr, extractMins(rec.minutes, rec.state));
+            });
+          }
+        } catch (e) {}
+      })
+    );
+
+    renderTotals(minsMap);
+  }
+
+  syncHomePeriodTotals();
+})();

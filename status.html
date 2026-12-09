@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>学習ステータス</title>
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+  />
+  <link rel="stylesheet" href="css/common.css" />
+<link rel="stylesheet" href="css/status.css" />
+</head>
+<body>
+  <div id="header-placeholder"></div>
+
+  <main class="container">
+    <div class="page-header">
+      <h1>学習ステータス</h1>
+      <a href="index.html" class="btn-secondary">メニュー管理へ戻る</a>
+    </div>
+
+    <section class="card">
+      <h2>期間サマリー</h2>
+      <div class="summary-grid" id="period-summary">
+        <div class="summary-box">
+          <div class="summary-box-top">
+            <div class="summary-label">今週の合計</div>
+            <button type="button" class="btn-detail-mini" id="week-detail-btn" aria-expanded="false">詳細</button>
+          </div>
+          <div class="summary-value" id="week-total">-</div>
+          <div class="summary-detail-panel" id="week-detail-panel" hidden></div>
+        </div>
+        <div class="summary-box">
+          <div class="summary-box-top">
+            <div class="summary-label">今月の合計</div>
+            <button type="button" class="btn-detail-mini" id="month-detail-btn" aria-expanded="false">詳細</button>
+          </div>
+          <div class="summary-value" id="month-total">-</div>
+          <div class="summary-detail-panel" id="month-detail-panel" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>メニュー別集計</h2>
+        <div class="ym-picker" aria-label="集計する年月">
+          <select id="status-year-select" aria-label="年"></select>
+          <span class="ym-unit">年</span>
+          <select id="status-month-select" aria-label="月"></select>
+          <span class="ym-unit">月</span>
+        </div>
+      </div>
+      <div id="menu-status-list"></div>
+    </section>
+  </main>
+
+  <script src="js/common.js"></script>
+  <script src="js/status.js"></script>
+</body>
+</html>

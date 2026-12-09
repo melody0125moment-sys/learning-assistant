@@ -1,0 +1,515 @@
+const STATUS_MENUS_KEY =
+  typeof STORAGE_MENUS_KEY !== "undefined" ? STORAGE_MENUS_KEY : "study_log_menus_v2";
+const STATUS_GAS_URL = typeof GAS_URL !== "undefined" ? GAS_URL : "";
+
+const weekTotalEl = document.getElementById("week-total");
+const monthTotalEl = document.getElementById("month-total");
+const weekDetailBtn = document.getElementById("week-detail-btn");
+const monthDetailBtn = document.getElementById("month-detail-btn");
+const weekDetailPanel = document.getElementById("week-detail-panel");
+const monthDetailPanel = document.getElementById("month-detail-panel");
+const yearSelectEl = document.getElementById("status-year-select");
+const monthSelectEl = document.getElementById("status-month-select");
+const menuStatusListEl = document.getElementById("menu-status-list");
+
+let weekDetailOpen = false;
+let monthDetailOpen = false;
+let latestRenderedEntries = [];
+let latestRenderedMenus = [];
+
+function formatMinutesToLabel(totalMins) {
+  const safe = Math.max(0, Math.floor(Number(totalMins) || 0));
+  const h = Math.floor(safe / 60);
+  const m = safe % 60;
+  return `${h}時間${m}分`;
+}
+
+function getTodayParts() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return { y, m, d, str: `${y}-${m}-${d}`, dateObj: new Date(y, now.getMonth(), now.getDate()) };
+}
+
+// 月曜始まりで「今週の月曜〜日曜」の範囲を取得
+function getCurrentWeekRange(todayObj) {
+  const day = todayObj.getDay(); // 0:日, 1:月 ... 6:土
+  const diffToMon = day === 0 ? -6 : 1 - day;
+  const start = new Date(todayObj.getFullYear(), todayObj.getMonth(), todayObj.getDate() + diffToMon);
+  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+  return { start, end };
+}
+
+function parseDateStrLocal(dateStr) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || "").trim());
+  if (!match) return null;
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
+
+function isDateInRange(dateStr, startObj, endObj) {
+  const d = parseDateStrLocal(dateStr);
+  if (!d) return false;
+  return d >= startObj && d <= endObj;
+}
+
+function isDateInCurrentMonth(dateStr, year, monthIndex) {
+  const d = parseDateStrLocal(dateStr);
+  if (!d) return false;
+  return d.getFullYear() === year && d.getMonth() === monthIndex;
+}
+
+function toYmStr(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  return `${y}-${m}`;
+}
+
+function normalizeEntryFromStateOrRecord(dateStr, rawMinutes, stateObj) {
+  const state = stateObj && typeof stateObj === "object" ? stateObj : {};
+  const hasHoursOrMins = state.hours !== undefined || state.mins !== undefined;
+  const computedMins = hasHoursOrMins
+    ? Number(state.hours || 0) * 60 + Number(state.mins || 0)
+    : Number(rawMinutes || 0);
+
+  return {
+    date: dateStr,
+    minutes: Number.isFinite(computedMins) && computedMins > 0 ? computedMins : 0,
+    menus: Array.isArray(state.menus) ? state.menus : [],
+    counts: state.counts && typeof state.counts === "object" ? state.counts : {},
+    extraItems: Array.isArray(state.extraItems) ? state.extraItems : []
+  };
+}
+
+async function fetchMonthRecordsFromSheet(ymStr) {
+  if (!STATUS_GAS_URL || STATUS_GAS_URL.includes("ここにGAS")) return {};
+  try {
+    const res = await fetch(`${STATUS_GAS_URL}?month=${encodeURIComponent(ymStr)}`);
+    const json = await res.json();
+    if (json && json.ok && json.records && typeof json.records === "object") {
+      return json.records;
+    }
+  } catch (e) {}
+  return {};
+}
+
+async function fetchLatestMenusForStatus() {
+  if (typeof fetchMenusFromSheet === "function") {
+    const sheetMenus = await fetchMenusFromSheet();
+    if (Array.isArray(sheetMenus) && sheetMenus.length > 0) {
+      return sheetMenus;
+    }
+  }
+  return loadMasterMenusForStatus();
+}
+
+function mergeEntriesByDate(localEntries, sheetRecordsMap) {
+  const mergedMap = new Map();
+
+  localEntries.forEach((entry) => {
+    mergedMap.set(entry.date, entry);
+  });
+
+  if (sheetRecordsMap && typeof sheetRecordsMap === "object") {
+    Object.entries(sheetRecordsMap).forEach(([dateStr, rec]) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !rec || typeof rec !== "object") return;
+      mergedMap.set(dateStr, normalizeEntryFromStateOrRecord(dateStr, rec.minutes, rec.state));
+    });
+  }
+
+  return Array.from(mergedMap.values()).sort((a, b) => b.date.localeCompare(a.date));
+}
+
+function collectLocalLogEntries() {
+  const entries = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith("study_log_cache_")) continue;
+      const dateStr = key.replace("study_log_cache_", "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) continue;
+
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const state = JSON.parse(raw);
+      if (!state || typeof state !== "object") continue;
+
+      const hours = Number(state.hours || 0);
+      const mins = Number(state.mins || 0);
+      const totalMinutes = hours * 60 + mins;
+
+      entries.push({
+        date: dateStr,
+        minutes: totalMinutes,
+        menus: Array.isArray(state.menus) ? state.menus : [],
+        counts: state.counts && typeof state.counts === "object" ? state.counts : {},
+        extraItems: Array.isArray(state.extraItems) ? state.extraItems : []
+      });
+    }
+  } catch (e) {}
+
+  entries.sort((a, b) => b.date.localeCompare(a.date));
+  return entries;
+}
+
+function loadMasterMenusForStatus() {
+  if (typeof loadLocalMenus === "function") {
+    return loadLocalMenus();
+  }
+  try {
+    const raw = localStorage.getItem(STATUS_MENUS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {}
+  return [];
+}
+
+let statusLoadSeq = 0;
+
+function initYearMonthSelects() {
+  if (!yearSelectEl || !monthSelectEl) return;
+
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+  const startYear = 2025;
+  const endYear = Math.max(startYear, currentYear);
+
+  const prevYear = Number(yearSelectEl.value) || currentYear;
+  const prevMonth = Number(monthSelectEl.value) || currentMonth;
+
+  yearSelectEl.innerHTML = "";
+  for (let y = startYear; y <= endYear; y++) {
+    const opt = document.createElement("option");
+    opt.value = String(y);
+    opt.textContent = String(y);
+    yearSelectEl.appendChild(opt);
+  }
+
+  const targetYear =
+    prevYear >= startYear && prevYear <= endYear ? prevYear : currentYear;
+  yearSelectEl.value = String(targetYear);
+
+  const rebuildMonthOptions = (selectedYear, preferredMonth) => {
+    const maxM = selectedYear === currentYear ? currentMonth : 12;
+    monthSelectEl.innerHTML = "";
+    for (let m = 1; m <= maxM; m++) {
+      const opt = document.createElement("option");
+      opt.value = String(m);
+      opt.textContent = String(m);
+      monthSelectEl.appendChild(opt);
+    }
+    const nextM =
+      preferredMonth >= 1 && preferredMonth <= maxM
+        ? preferredMonth
+        : Math.min(currentMonth, maxM);
+    monthSelectEl.value = String(nextM);
+  };
+
+  rebuildMonthOptions(targetYear, prevMonth);
+
+  if (!yearSelectEl.dataset.boundYm) {
+    yearSelectEl.dataset.boundYm = "1";
+    yearSelectEl.addEventListener("change", () => {
+      const yVal = Number(yearSelectEl.value) || currentYear;
+      const mVal = Number(monthSelectEl.value) || 1;
+      rebuildMonthOptions(yVal, mVal);
+      initStatusPage();
+    });
+
+    monthSelectEl.addEventListener("change", () => {
+      initStatusPage();
+    });
+  }
+}
+
+function getSelectedYearMonth() {
+  const todayInfo = getTodayParts();
+  const y = yearSelectEl ? Number(yearSelectEl.value) : todayInfo.y;
+  const m = monthSelectEl ? Number(monthSelectEl.value) : todayInfo.dateObj.getMonth() + 1;
+  const safeY = Number.isFinite(y) && y >= 2025 ? y : todayInfo.y;
+  const safeM = Number.isFinite(m) && m >= 1 && m <= 12 ? m : todayInfo.dateObj.getMonth() + 1;
+  return {
+    year: safeY,
+    monthIndex: safeM - 1,
+    ym: `${safeY}-${String(safeM).padStart(2, "0")}`
+  };
+}
+
+function buildPeriodDetailContent(panelEl, entries, masterMenus) {
+  if (!panelEl) return;
+  panelEl.innerHTML = "";
+
+  if (!Array.isArray(entries) || entries.length === 0) {
+    const p = document.createElement("p");
+    p.className = "empty-msg";
+    p.textContent = "この期間の記録はまだありません。";
+    panelEl.appendChild(p);
+    return;
+  }
+
+  const dayHeading = document.createElement("div");
+  dayHeading.className = "detail-sub-heading";
+  dayHeading.textContent = "日別の勉強時間";
+  panelEl.appendChild(dayHeading);
+
+  const dayList = document.createElement("ul");
+  dayList.className = "detail-mini-list";
+  [...entries]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .forEach((entry) => {
+      const li = document.createElement("li");
+      li.className = "detail-mini-item";
+
+      const dSpan = document.createElement("span");
+      dSpan.textContent = entry.date;
+
+      const tSpan = document.createElement("span");
+      tSpan.textContent = formatMinutesToLabel(entry.minutes);
+
+      li.appendChild(dSpan);
+      li.appendChild(tSpan);
+      dayList.appendChild(li);
+    });
+  panelEl.appendChild(dayList);
+
+  const menuTotals = new Map();
+  masterMenus.forEach((m) => {
+    if (m && m.id) {
+      menuTotals.set(m.id, { label: m.label || m.id, unit: m.unit || "", qty: 0 });
+    }
+  });
+  entries.forEach((entry) => {
+    const eMenus = Array.isArray(entry.menus) && entry.menus.length > 0 ? entry.menus : masterMenus;
+    eMenus.forEach((m) => {
+      if (!m || !m.id) return;
+      if (!menuTotals.has(m.id)) {
+        menuTotals.set(m.id, { label: m.label || m.id, unit: m.unit || "", qty: 0 });
+      }
+      const q = Number(entry.counts[m.id] || 0);
+      if (q > 0) {
+        menuTotals.get(m.id).qty += q;
+      }
+    });
+  });
+
+  const activeMenusList = Array.from(menuTotals.values()).filter((x) => x.qty > 0);
+  if (activeMenusList.length > 0) {
+    const mHeading = document.createElement("div");
+    mHeading.className = "detail-sub-heading";
+    mHeading.textContent = "実施したメニュー";
+    panelEl.appendChild(mHeading);
+
+    const mList = document.createElement("ul");
+    mList.className = "detail-mini-list";
+    activeMenusList.forEach((item) => {
+      const li = document.createElement("li");
+      li.className = "detail-mini-item";
+
+      const nSpan = document.createElement("span");
+      nSpan.textContent = item.label;
+
+      const qSpan = document.createElement("span");
+      qSpan.textContent = `${item.qty}${item.unit}`;
+
+      li.appendChild(nSpan);
+      li.appendChild(qSpan);
+      mList.appendChild(li);
+    });
+    panelEl.appendChild(mList);
+  }
+}
+
+function renderDetailPanels(allEntries, masterMenus, todayInfo, weekRange) {
+  const weekEntries = allEntries.filter((entry) =>
+    isDateInRange(entry.date, weekRange.start, weekRange.end)
+  );
+  const monthEntries = allEntries.filter((entry) =>
+    isDateInCurrentMonth(entry.date, todayInfo.y, todayInfo.dateObj.getMonth())
+  );
+
+  if (weekDetailPanel) {
+    weekDetailPanel.hidden = !weekDetailOpen;
+    if (weekDetailOpen) {
+      buildPeriodDetailContent(weekDetailPanel, weekEntries, masterMenus);
+    }
+  }
+  if (weekDetailBtn) {
+    weekDetailBtn.classList.toggle("is-open", weekDetailOpen);
+    weekDetailBtn.setAttribute("aria-expanded", String(weekDetailOpen));
+    weekDetailBtn.textContent = weekDetailOpen ? "閉じる" : "詳細";
+  }
+
+  if (monthDetailPanel) {
+    monthDetailPanel.hidden = !monthDetailOpen;
+    if (monthDetailOpen) {
+      buildPeriodDetailContent(monthDetailPanel, monthEntries, masterMenus);
+    }
+  }
+  if (monthDetailBtn) {
+    monthDetailBtn.classList.toggle("is-open", monthDetailOpen);
+    monthDetailBtn.setAttribute("aria-expanded", String(monthDetailOpen));
+    monthDetailBtn.textContent = monthDetailOpen ? "閉じる" : "詳細";
+  }
+}
+
+function renderStatus(allEntries, masterMenus) {
+  const todayInfo = getTodayParts();
+  const weekRange = getCurrentWeekRange(todayInfo.dateObj);
+
+  let weekMinutes = 0;
+  let monthMinutes = 0;
+
+  allEntries.forEach((entry) => {
+    if (isDateInRange(entry.date, weekRange.start, weekRange.end)) {
+      weekMinutes += entry.minutes;
+    }
+    if (isDateInCurrentMonth(entry.date, todayInfo.y, todayInfo.dateObj.getMonth())) {
+      monthMinutes += entry.minutes;
+    }
+  });
+
+  if (weekTotalEl) weekTotalEl.textContent = formatMinutesToLabel(weekMinutes);
+  if (monthTotalEl) monthTotalEl.textContent = formatMinutesToLabel(monthMinutes);
+  latestRenderedEntries = allEntries;
+  latestRenderedMenus = masterMenus;
+  renderDetailPanels(allEntries, masterMenus, todayInfo, weekRange);
+
+  const selectedYm = getSelectedYearMonth();
+  const filteredEntries = allEntries.filter((entry) =>
+    isDateInCurrentMonth(entry.date, selectedYm.year, selectedYm.monthIndex)
+  );
+
+  // メニューごとの集計マップ
+  const menuStatsMap = new Map();
+  masterMenus.forEach((m) => {
+    menuStatsMap.set(m.id, {
+      id: m.id,
+      label: m.label,
+      unit: m.unit,
+      mainCategory: m.mainCategory || "",
+      subCategory: m.subCategory || "",
+      totalQty: 0,
+      loggedDays: 0
+    });
+  });
+
+  filteredEntries.forEach((entry) => {
+    const entryMenus = Array.isArray(entry.menus) && entry.menus.length > 0 ? entry.menus : masterMenus;
+    entryMenus.forEach((m) => {
+      if (!m || !m.id) return;
+      if (!menuStatsMap.has(m.id)) {
+        menuStatsMap.set(m.id, {
+          id: m.id,
+          label: m.label || m.id,
+          unit: m.unit || "",
+          mainCategory: m.mainCategory || "",
+          subCategory: m.subCategory || "",
+          totalQty: 0,
+          loggedDays: 0
+        });
+      }
+      const qty = Number(entry.counts[m.id] || 0);
+      if (qty > 0) {
+        const stat = menuStatsMap.get(m.id);
+        stat.totalQty += qty;
+        stat.loggedDays += 1;
+      }
+    });
+  });
+
+  if (!menuStatusListEl) return;
+  menuStatusListEl.innerHTML = "";
+
+  const rows = Array.from(menuStatsMap.values());
+  if (rows.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "sub-caption";
+    empty.textContent = "集計できるメニューデータがありません。";
+    menuStatusListEl.appendChild(empty);
+    return;
+  }
+
+  rows.forEach((stat) => {
+    const row = document.createElement("div");
+    row.className = "status-menu-row";
+
+    const left = document.createElement("div");
+    const catLine = [stat.mainCategory, stat.subCategory].filter(Boolean).join(" / ");
+    if (catLine) {
+      const catEl = document.createElement("div");
+      catEl.className = "menu-category";
+      catEl.textContent = catLine;
+      left.appendChild(catEl);
+    }
+
+    const titleEl = document.createElement("div");
+    titleEl.className = "menu-title";
+    titleEl.textContent = stat.label;
+    left.appendChild(titleEl);
+
+    const right = document.createElement("div");
+    right.className = "status-menu-metrics";
+    right.textContent = `合計 ${stat.totalQty}${stat.unit}（実施 ${stat.loggedDays}日）`;
+
+    row.appendChild(left);
+    row.appendChild(right);
+    menuStatusListEl.appendChild(row);
+  });
+}
+
+async function initStatusPage() {
+  initYearMonthSelects();
+
+  const seq = ++statusLoadSeq;
+  const localEntries = collectLocalLogEntries();
+  const initialMenus = loadMasterMenusForStatus();
+
+  renderStatus(mergeEntriesByDate(localEntries, {}), initialMenus);
+
+  const todayInfo = getTodayParts();
+  const weekRange = getCurrentWeekRange(todayInfo.dateObj);
+  const selectedYm = getSelectedYearMonth();
+  const currentYm = `${todayInfo.y}-${todayInfo.m}`;
+  const targetMonths = Array.from(
+    new Set([currentYm, selectedYm.ym, toYmStr(weekRange.start), toYmStr(weekRange.end)])
+  );
+
+  const [monthMaps, latestMenus] = await Promise.all([
+    Promise.all(targetMonths.map((ym) => fetchMonthRecordsFromSheet(ym))),
+    fetchLatestMenusForStatus()
+  ]);
+
+  if (seq !== statusLoadSeq) return;
+
+  const combinedSheetRecords = {};
+  monthMaps.forEach((recMap) => {
+    if (recMap && typeof recMap === "object") {
+      Object.assign(combinedSheetRecords, recMap);
+    }
+  });
+
+  renderStatus(mergeEntriesByDate(localEntries, combinedSheetRecords), latestMenus);
+}
+
+if (weekDetailBtn) {
+  weekDetailBtn.addEventListener("click", () => {
+    weekDetailOpen = !weekDetailOpen;
+    const todayInfo = getTodayParts();
+    const weekRange = getCurrentWeekRange(todayInfo.dateObj);
+    renderDetailPanels(latestRenderedEntries, latestRenderedMenus, todayInfo, weekRange);
+  });
+}
+
+if (monthDetailBtn) {
+  monthDetailBtn.addEventListener("click", () => {
+    monthDetailOpen = !monthDetailOpen;
+    const todayInfo = getTodayParts();
+    const weekRange = getCurrentWeekRange(todayInfo.dateObj);
+    renderDetailPanels(latestRenderedEntries, latestRenderedMenus, todayInfo, weekRange);
+  });
+}
+
+initStatusPage();
