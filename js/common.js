@@ -1,5 +1,7 @@
 const GAS_URL = "https://script.google.com/macros/s/AKfycbx6yllqb1mYnu-gXhfe0Cf6TSuYF-H4Doy2KTj3rDHDSWhMeqd34jHlRwXcW5bn3oZw/exec";
 const STORAGE_MENUS_KEY = "study_log_menus_v2";
+const STORAGE_CATEGORY_DATA_KEY = "study_log_category_data_v1";
+const STORAGE_CATEGORY_MAP_KEY = "study_log_category_map_v1";
 
 // ★スロット＋丸数字バッジのDOMを生成する
 function createLeftIndicator(index, important) {
@@ -33,7 +35,11 @@ function sanitizeMenusForSave(list) {
     targetQty: clampPositiveInt(m.targetQty, 1),
     important: Boolean(m.important),
     detail: String(m.detail || ""),
-    updatedDate: String(m.updatedDate || "")
+    updatedDate: String(m.updatedDate || ""),
+    mainCategoryId: String(m.mainCategoryId || ""),
+    subCategoryId: String(m.subCategoryId || ""),
+    mainCategory: String(m.mainCategory || ""),
+    subCategory: String(m.subCategory || "")
   }));
 }
 
@@ -83,6 +89,116 @@ async function fetchMenusFromSheet() {
     const json = await res.json();
     if (json.ok && Array.isArray(json.menus)) {
       return sanitizeMenusForSave(json.menus);
+    }
+  } catch (e) {}
+  return null;
+}
+
+function sanitizeCategoryData(rawData) {
+  const mains = [];
+  const subs = [];
+  const mainIdSet = new Set();
+
+  if (rawData && typeof rawData === "object" && !Array.isArray(rawData)) {
+    if (Array.isArray(rawData.mains) || Array.isArray(rawData.subs)) {
+      (Array.isArray(rawData.mains) ? rawData.mains : []).forEach((m, idx) => {
+        if (!m || typeof m !== "object") return;
+        const name = String(m.name || "").trim();
+        if (!name) return;
+        const id = String(m.id || "").trim() || `m_${Date.now()}_${idx + 1}`;
+        if (mainIdSet.has(id)) return;
+        mainIdSet.add(id);
+        mains.push({ id, name });
+      });
+
+      const subIdSet = new Set();
+      (Array.isArray(rawData.subs) ? rawData.subs : []).forEach((s, idx) => {
+        if (!s || typeof s !== "object") return;
+        const name = String(s.name || "").trim();
+        const mainId = String(s.mainId || "").trim();
+        if (!name || !mainId || !mainIdSet.has(mainId)) return;
+        const id = String(s.id || "").trim() || `s_${Date.now()}_${idx + 1}`;
+        if (subIdSet.has(id)) return;
+        subIdSet.add(id);
+        subs.push({ id, mainId, name });
+      });
+
+      return { mains, subs };
+    }
+
+    // 旧マップ形式 { "メイン名": ["サブ名"] } の互換変換
+    Object.entries(rawData).forEach(([mainName, subList], mIdx) => {
+      const mName = String(mainName || "").trim();
+      if (!mName) return;
+      const mId = `m_legacy_${mIdx + 1}`;
+      mainIdSet.add(mId);
+      mains.push({ id: mId, name: mName });
+
+      if (Array.isArray(subList)) {
+        subList.forEach((subName, sIdx) => {
+          const sName = String(subName || "").trim();
+          if (!sName) return;
+          subs.push({
+            id: `s_legacy_${mIdx + 1}_${sIdx + 1}`,
+            mainId: mId,
+            name: sName
+          });
+        });
+      }
+    });
+  }
+
+  return { mains, subs };
+}
+
+function loadLocalCategoryData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_CATEGORY_DATA_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return sanitizeCategoryData(parsed);
+    }
+  } catch (e) {}
+
+  try {
+    const oldRaw = localStorage.getItem(STORAGE_CATEGORY_MAP_KEY);
+    if (oldRaw) {
+      return sanitizeCategoryData(JSON.parse(oldRaw));
+    }
+  } catch (e) {}
+
+  return { mains: [], subs: [] };
+}
+
+async function persistCategoryData(dataObj) {
+  const cleanData = sanitizeCategoryData(dataObj);
+  try {
+    localStorage.setItem(STORAGE_CATEGORY_DATA_KEY, JSON.stringify(cleanData));
+  } catch (e) {}
+
+  if (!GAS_URL || GAS_URL.includes("ここにGAS")) return;
+  try {
+    await fetch(GAS_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "saveCategories", categoryData: cleanData })
+    });
+  } catch (err) {}
+}
+
+async function fetchCategoryDataFromSheet() {
+  if (!GAS_URL || GAS_URL.includes("ここにGAS")) return null;
+  try {
+    const res = await fetch(`${GAS_URL}?type=categories`);
+    const json = await res.json();
+    if (json.ok) {
+      if (json.categoryData) {
+        return sanitizeCategoryData(json.categoryData);
+      }
+      if (json.categoryMap) {
+        return sanitizeCategoryData(json.categoryMap);
+      }
     }
   } catch (e) {}
   return null;
@@ -223,3 +339,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     } catch (e) {}
   });
 })();
+
+function sanitizeCategoryMap(raw) {
+  return sanitizeCategoryData(raw);
+}
+
+async function persistCategoryMap(mapOrData) {
+  return persistCategoryData(mapOrData);
+}
+
+async function fetchCategoryMapFromSheet() {
+  return fetchCategoryDataFromSheet();
+}

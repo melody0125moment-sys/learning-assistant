@@ -12,34 +12,86 @@ const listEl = document.getElementById("menu-list");
 const syncStatusEl = document.getElementById("sync-status");
 const detailEl = document.getElementById("menu-detail");
 
-const CATEGORY_MAP_STORAGE_KEY = "study_log_category_map_v1";
+const CATEGORY_DATA_STORAGE_KEY =
+  typeof STORAGE_CATEGORY_DATA_KEY !== "undefined"
+    ? STORAGE_CATEGORY_DATA_KEY
+    : "study_log_category_data_v1";
+const CATEGORY_MAP_STORAGE_KEY =
+  typeof STORAGE_CATEGORY_MAP_KEY !== "undefined"
+    ? STORAGE_CATEGORY_MAP_KEY
+    : "study_log_category_map_v1";
+
+function normalizeMenuCategoryData(raw) {
+  if (typeof sanitizeCategoryData === "function") {
+    return sanitizeCategoryData(raw);
+  }
+
+  const mains = [];
+  const subs = [];
+  const mainIdSet = new Set();
+
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    if (Array.isArray(raw.mains) || Array.isArray(raw.subs)) {
+      (Array.isArray(raw.mains) ? raw.mains : []).forEach((m, idx) => {
+        if (!m || typeof m !== "object") return;
+        const name = String(m.name || "").trim();
+        if (!name) return;
+        const id = String(m.id || "").trim() || `m_${idx + 1}`;
+        if (mainIdSet.has(id)) return;
+        mainIdSet.add(id);
+        mains.push({ id, name });
+      });
+
+      const subIdSet = new Set();
+      (Array.isArray(raw.subs) ? raw.subs : []).forEach((s, idx) => {
+        if (!s || typeof s !== "object") return;
+        const name = String(s.name || "").trim();
+        const mainId = String(s.mainId || "").trim();
+        if (!name || !mainId || !mainIdSet.has(mainId)) return;
+        const id = String(s.id || "").trim() || `s_${idx + 1}`;
+        if (subIdSet.has(id)) return;
+        subIdSet.add(id);
+        subs.push({ id, mainId, name });
+      });
+
+      return { mains, subs };
+    }
+
+    Object.entries(raw).forEach(([mainName, subList], mIdx) => {
+      const mName = String(mainName || "").trim();
+      if (!mName) return;
+      const mId = `m_legacy_${mIdx + 1}`;
+      mainIdSet.add(mId);
+      mains.push({ id: mId, name: mName });
+
+      if (Array.isArray(subList)) {
+        subList.forEach((subName, sIdx) => {
+          const sName = String(subName || "").trim();
+          if (!sName) return;
+          subs.push({
+            id: `s_legacy_${mIdx + 1}_${sIdx + 1}`,
+            mainId: mId,
+            name: sName
+          });
+        });
+      }
+    });
+  }
+
+  return { mains, subs };
+}
 
 function loadCategoryMap() {
-  const map = {};
-
-  const ensureMain = (mainName) => {
-    const key = String(mainName || "").trim();
-    if (!key) return null;
-    if (!Array.isArray(map[key])) {
-      map[key] = [];
-    }
-    return map[key];
-  };
+  let categoryData = { mains: [], subs: [] };
 
   try {
-    const raw = localStorage.getItem(CATEGORY_MAP_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        Object.entries(parsed).forEach(([mainName, subs]) => {
-          const list = ensureMain(mainName);
-          if (list && Array.isArray(subs)) {
-            subs.forEach((subName) => {
-              const s = String(subName || "").trim();
-              if (s && !list.includes(s)) list.push(s);
-            });
-          }
-        });
+    const rawData = localStorage.getItem(CATEGORY_DATA_STORAGE_KEY);
+    if (rawData) {
+      categoryData = normalizeMenuCategoryData(JSON.parse(rawData));
+    } else {
+      const oldRaw = localStorage.getItem(CATEGORY_MAP_STORAGE_KEY);
+      if (oldRaw) {
+        categoryData = normalizeMenuCategoryData(JSON.parse(oldRaw));
       }
     }
   } catch (e) {}
@@ -47,29 +99,55 @@ function loadCategoryMap() {
   menus.forEach((m) => {
     const mainName = String(m.mainCategory || "").trim();
     const subName = String(m.subCategory || "").trim();
-    if (mainName) {
-      const list = ensureMain(mainName);
-      if (list && subName && !list.includes(subName)) {
-        list.push(subName);
+    if (!mainName) return;
+
+    let mainObj = categoryData.mains.find((item) => item.name === mainName);
+    if (!mainObj) {
+      mainObj = {
+        id: String(m.mainCategoryId || "").trim() || `m_menu_${categoryData.mains.length + 1}`,
+        name: mainName
+      };
+      categoryData.mains.push(mainObj);
+    }
+
+    if (subName) {
+      const existsSub = categoryData.subs.some(
+        (s) => s.mainId === mainObj.id && s.name === subName
+      );
+      if (!existsSub) {
+        categoryData.subs.push({
+          id: String(m.subCategoryId || "").trim() || `s_menu_${categoryData.subs.length + 1}`,
+          mainId: mainObj.id,
+          name: subName
+        });
       }
     }
   });
 
-  return map;
+  return categoryData;
 }
 
-function getSubOptionsForMain(categoryMap, mainName) {
+function getSubOptionsForMain(categoryData, mainName) {
+  const data = normalizeMenuCategoryData(categoryData);
   const key = String(mainName || "").trim();
-  if (key && Array.isArray(categoryMap[key])) {
-    return categoryMap[key];
+  if (!key) {
+    return [];
   }
-  const allSubs = new Set();
-  Object.values(categoryMap).forEach((subs) => {
-    if (Array.isArray(subs)) {
-      subs.forEach((s) => s && allSubs.add(String(s)));
+
+  const matchedMains = data.mains.filter((m) => m.name === key);
+  if (matchedMains.length === 0) return [];
+
+  const mainIds = new Set(matchedMains.map((m) => m.id));
+  const result = [];
+  data.subs.forEach((s) => {
+    if (mainIds.has(s.mainId)) {
+      const subName = String(s.name || "").trim();
+      if (subName && !result.includes(subName)) {
+        result.push(subName);
+      }
     }
   });
-  return Array.from(allSubs);
+  return result;
 }
 
 function fillCategorySelect(selectEl, options, selectedValue = "") {
@@ -94,12 +172,14 @@ function fillCategorySelect(selectEl, options, selectedValue = "") {
 }
 
 function refreshCategorySelects(selectedMain = "", selectedSub = "") {
-  const categoryMap = loadCategoryMap();
-  const mainOptions = Object.keys(categoryMap);
+  const categoryData = loadCategoryMap();
+  const mainOptions = categoryData.mains
+    .map((m) => String(m.name || "").trim())
+    .filter((name, idx, arr) => name && arr.indexOf(name) === idx);
   fillCategorySelect(mainCatEl, mainOptions, selectedMain);
 
   const activeMain = mainCatEl ? mainCatEl.value : selectedMain;
-  const subOptions = getSubOptionsForMain(categoryMap, activeMain);
+  const subOptions = getSubOptionsForMain(categoryData, activeMain);
   fillCategorySelect(subCatEl, subOptions, selectedSub);
 }
 
@@ -539,15 +619,27 @@ async function initMenus() {
   refreshCategorySelects();
   render();
 
-  const sheetMenus = await fetchMenusFromSheet();
+  const [sheetMenus, sheetCategoryMap] = await Promise.all([
+    typeof fetchMenusFromSheet === "function" ? fetchMenusFromSheet() : Promise.resolve(null),
+    typeof fetchCategoryMapFromSheet === "function" ? fetchCategoryMapFromSheet() : Promise.resolve(null)
+  ]);
+
+  if (sheetCategoryMap && Object.keys(sheetCategoryMap).length > 0) {
+    const cleanMap = typeof sanitizeCategoryMap === "function" ? sanitizeCategoryMap(sheetCategoryMap) : sheetCategoryMap;
+    try {
+      localStorage.setItem(CATEGORY_MAP_STORAGE_KEY, JSON.stringify(cleanMap));
+    } catch (e) {}
+  }
+
   if (sheetMenus && sheetMenus.length > 0) {
     menus = sheetMenus;
     try {
       localStorage.setItem(STORAGE_MENUS_KEY, JSON.stringify(menus));
-    } catch (e) { }
-    refreshCategorySelects();
-    render();
+    } catch (e) {}
   }
+
+  refreshCategorySelects();
+  render();
 }
 
 initMenus();
