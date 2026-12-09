@@ -54,32 +54,42 @@ function loadLocalMenus() {
   return [];
 }
 
-async function persistMenus(list, onStatus) {
+let menuSaveQueue = Promise.resolve();
+
+function persistMenus(list, onStatus) {
   const cleanList = sanitizeMenusForSave(list);
   try {
     localStorage.setItem(STORAGE_MENUS_KEY, JSON.stringify(cleanList));
   } catch (e) {}
 
-  if (!GAS_URL || GAS_URL.includes("ここにGAS")) return;
-  if (typeof onStatus === "function") {
-    onStatus("スプレッドシートへ同期しています...");
+  if (!GAS_URL || GAS_URL.includes("ここにGAS")) {
+    return Promise.resolve();
   }
 
-  try {
-    await fetch(GAS_URL, {
-      method: "POST",
-      mode: "no-cors",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "saveMenus", menus: cleanList })
+  menuSaveQueue = menuSaveQueue
+    .catch(() => {})
+    .then(async () => {
+      if (typeof onStatus === "function") {
+        onStatus("スプレッドシートへ同期しています...");
+      }
+      try {
+        await fetch(GAS_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "saveMenus", menus: cleanList })
+        });
+        if (typeof onStatus === "function") {
+          onStatus("メニューシートと同期しました。");
+        }
+      } catch (err) {
+        if (typeof onStatus === "function") {
+          onStatus("シート同期中にエラーが発生しました。");
+        }
+      }
     });
-    if (typeof onStatus === "function") {
-      onStatus("メニューシートと同期しました。");
-    }
-  } catch (err) {
-    if (typeof onStatus === "function") {
-      onStatus("シート同期中にエラーが発生しました。");
-    }
-  }
+
+  return menuSaveQueue;
 }
 
 async function fetchMenusFromSheet() {

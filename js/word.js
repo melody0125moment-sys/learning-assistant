@@ -19,6 +19,7 @@ const toggleMoreBtn = document.getElementById("btn-toggle-more");
 let currentLang = "en";
 let editingId = null;
 let visibleCount = PAGE_SIZE;
+let hasWordUserMutated = false;
 
 function loadAllNotes() {
   try {
@@ -67,6 +68,7 @@ async function pullWordsFromSheet() {
     const res = await fetch(`${GAS_URL}?type=words`);
     const json = await res.json();
     if (!json || !json.ok || !json.notes) return;
+    if (hasWordUserMutated) return;
 
     const remoteEn = Array.isArray(json.notes.en) ? json.notes.en : [];
     const remoteKo = Array.isArray(json.notes.ko) ? json.notes.ko : [];
@@ -118,7 +120,9 @@ function saveInlineEdit(id, values) {
   }
 
   const allNotes = loadAllNotes();
+  hasWordUserMutated = true;
   const list = allNotes[currentLang] || [];
+
   allNotes[currentLang] = list.map((item) =>
     item.id === id
       ? { ...item, word, pos, meaning, note, updatedAt: Date.now() }
@@ -342,6 +346,7 @@ function renderNotes() {
 }
 
 function deleteNote(id) {
+  hasWordUserMutated = true;
   const allNotes = loadAllNotes();
   allNotes[currentLang] = (allNotes[currentLang] || []).filter((item) => item.id !== id);
   saveAllNotes(allNotes);
@@ -394,6 +399,7 @@ wordForm.addEventListener("submit", (event) => {
   }
 
   const allNotes = loadAllNotes();
+  hasWordUserMutated = true;
   const list = allNotes[currentLang] || [];
 
   if (editingId) {

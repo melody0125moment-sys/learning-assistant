@@ -12,6 +12,7 @@ const historyMoreBtn = document.getElementById("history-more-btn");
 const INITIAL_VISIBLE_COUNT = 5;
 let isHistoryOpen = false;
 let showAllHistory = false;
+let hasTimerUserMutated = false;
 
 function getJstDateStr(ms = Date.now()) {
   const formatter = new Intl.DateTimeFormat("en-CA", {
@@ -121,55 +122,7 @@ async function pullTimerFromSheet(dateStr) {
     const res = await fetch(`${GAS_URL}?type=timer&date=${encodeURIComponent(dateStr)}`);
     const json = await res.json();
     if (!json || !json.ok || !Array.isArray(json.sessions)) return;
-
-    const remoteSessions = json.sessions;
-    const localSessions = loadSessions(dateStr);
-
-    if (remoteSessions.length === 0 && localSessions.length === 0) return;
-
-    const mergedMap = new Map();
-    remoteSessions.forEach((s) => {
-      if (s && s.id) mergedMap.set(String(s.id), s);
-    });
-    localSessions.forEach((s) => {
-      if (s && s.id) mergedMap.set(String(s.id), s);
-    });
-
-    const mergedSessions = Array.from(mergedMap.values()).sort(
-      (a, b) => Number(a.endMs || 0) - Number(b.endMs || 0)
-    );
-    saveSessions(dateStr, mergedSessions);
-    recalcAndSaveTotalMinutes(dateStr, mergedSessions);
-    renderTimerUI();
-  } catch (e) {}
-}
-
-async function syncTimerToSheet(dateStr, sessions) {
-  if (!dateStr || typeof GAS_URL === "undefined" || !GAS_URL || GAS_URL.includes("ここにGAS")) {
-    return;
-  }
-  try {
-    await fetch(GAS_URL, {
-      method: "POST",
-      mode: "no-cors",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({
-        action: "saveTimer",
-        date: dateStr,
-        sessions: sessions
-      })
-    });
-  } catch (e) {}
-}
-
-async function pullTimerFromSheet(dateStr) {
-  if (!dateStr || typeof GAS_URL === "undefined" || !GAS_URL || GAS_URL.includes("ここにGAS")) {
-    return;
-  }
-  try {
-    const res = await fetch(`${GAS_URL}?type=timer&date=${encodeURIComponent(dateStr)}`);
-    const json = await res.json();
-    if (!json || !json.ok || !Array.isArray(json.sessions)) return;
+    if (hasTimerUserMutated) return;
 
     const remoteSessions = json.sessions;
     const localSessions = loadSessions(dateStr);
@@ -273,6 +226,7 @@ function renderHistory(dateStr) {
     delBtn.className = "btn-history-delete";
     delBtn.textContent = "削除";
     delBtn.addEventListener("click", () => {
+      hasTimerUserMutated = true;
       const currentSessions = loadSessions(dateStr);
       const nextSessions = currentSessions.filter((item) => item.id !== session.id);
       saveSessions(dateStr, nextSessions);
@@ -330,6 +284,7 @@ function renderTimerUI() {
 }
 
 toggleBtn.addEventListener("click", () => {
+  hasTimerUserMutated = true;
   const dateStr = getJstDateStr();
   const runningStart = loadRunningStart(dateStr);
 

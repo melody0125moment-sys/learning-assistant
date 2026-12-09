@@ -15,6 +15,7 @@
 
     let currentRecordsMap = {};
     let latestMenusCache = null;
+    let monthFetchSeq = 0;
 
     function formatDateKey(year, monthIndex0, day) {
         const y = String(year);
@@ -192,6 +193,7 @@
     }
 
     async function fetchMonthData(year, monthIndex0) {
+        const fetchId = ++monthFetchSeq;
         const monthKey = formatMonthKey(year, monthIndex0);
         const cacheKey = `study_log_month_${monthKey}`;
 
@@ -226,6 +228,8 @@
             }
 
             const results = await Promise.all(promises);
+            if (fetchId !== monthFetchSeq) return;
+
             const monthJson = results[0];
             if (results[1] && results[1].ok && Array.isArray(results[1].menus)) {
                 latestMenusCache = results[1].menus;
@@ -241,7 +245,7 @@
                 statusEl.textContent = "日付を選ぶと学習記録の入力・変更画面に移動します。";
             }
         } catch (err) {
-            currentRecordsMap = {};
+            if (fetchId !== monthFetchSeq) return;
             renderCalendar(year, monthIndex0);
             if (statusEl) {
                 statusEl.textContent = "記録の読み込みに失敗しましたが、日付選択から入力できます。";

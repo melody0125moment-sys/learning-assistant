@@ -152,7 +152,10 @@ async function syncHomeFromSheet(dateStr) {
     const menuJson = await menuRes.json();
     if (menuJson && menuJson.ok && Array.isArray(menuJson.menus)) {
       try {
-        localStorage.setItem("study_log_menus_v2", JSON.stringify(menuJson.menus));
+        const existingRaw = localStorage.getItem("study_log_menus_v2");
+        if (!existingRaw) {
+          localStorage.setItem("study_log_menus_v2", JSON.stringify(menuJson.menus));
+        }
       } catch (e) {}
     }
   } catch (e) {}

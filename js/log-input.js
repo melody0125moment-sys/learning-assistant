@@ -2,6 +2,7 @@ let activeMenus = loadLocalMenus();
 let counts = {};
 let extraItems = [];
 let loadRequestId = 0;
+let hasLogUserMutated = false;
 
 const dateEl = document.getElementById("log-date");
 const hoursEl = document.getElementById("study-hours");
@@ -196,6 +197,7 @@ function renderPriority() {
     unitLabel.textContent = item.unit;
 
     sel.addEventListener("change", () => {
+      hasLogUserMutated = true;
       counts[item.id] = Number(sel.value);
       syncOverflowItems();
       renderAll();
@@ -248,6 +250,7 @@ function renderExtras() {
       sel.appendChild(opt);
     }
     sel.addEventListener("change", () => {
+      hasLogUserMutated = true;
       extraItems[idx].qty = Number(sel.value);
       renderExtras();
     });
@@ -257,6 +260,7 @@ function renderExtras() {
     delBtn.className = "btn-remove";
     delBtn.textContent = "削除";
     delBtn.addEventListener("click", () => {
+      hasLogUserMutated = true;
       extraItems.splice(idx, 1);
       renderExtras();
     });
@@ -289,6 +293,7 @@ async function getLatestMenusForNewDate() {
 
 async function loadRecord(dateStr) {
   const reqId = ++loadRequestId;
+  hasLogUserMutated = false;
   try {
     sessionStorage.setItem("selected_log_date", dateStr);
   } catch (e) {}
@@ -368,7 +373,7 @@ const localMenus = loadLocalMenus();
       fetch(`${GAS_URL}?date=${encodeURIComponent(dateStr)}`).then((r) => r.json())
     ]);
 
-    if (reqId !== loadRequestId || dateEl.value !== dateStr) return;
+    if (reqId !== loadRequestId || dateEl.value !== dateStr || hasLogUserMutated) return;
 
     let latestMenus = localMenus;
     if (sheetMenus && sheetMenus.length > 0) {

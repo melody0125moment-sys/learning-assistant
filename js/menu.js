@@ -1,5 +1,6 @@
 let menus = loadLocalMenus();
 let formImportant = false;
+let hasUserMutated = false;
 
 const mainCatEl = document.getElementById("menu-main-cat");
 const subCatEl = document.getElementById("menu-sub-cat");
@@ -296,6 +297,7 @@ function attachSmoothLongPress(row, initialIndex) {
     });
 
     if (targetIndex !== fromIndex) {
+      hasUserMutated = true;
       const moved = menus.splice(fromIndex, 1)[0];
       menus.splice(targetIndex, 0, moved);
       persistMenus(menus, setSyncStatus);
@@ -375,6 +377,7 @@ function render() {
     delBtn.className = "btn-del";
     delBtn.textContent = "削除";
     delBtn.addEventListener("click", () => {
+      hasUserMutated = true;
       menus.splice(idx, 1);
       persistMenus(menus, setSyncStatus);
       render();
@@ -461,6 +464,7 @@ function render() {
         const nextDetail = detailInput.value.trim();
         if (!nextLabel || !nextUnit) return;
 
+        hasUserMutated = true;
         menus[idx] = {
           id: item.id,
           mainCategory: nextMainCat,
@@ -591,6 +595,7 @@ addBtn.addEventListener("click", () => {
   const detail = detailEl ? detailEl.value.trim() : "";
   if (!label || !unit) return;
 
+  hasUserMutated = true;
   menus.push({
     id: "menu_" + Date.now(),
     mainCategory: mainCategory,
@@ -619,19 +624,22 @@ async function initMenus() {
   refreshCategorySelects();
   render();
 
-  const [sheetMenus, sheetCategoryMap] = await Promise.all([
+  const [sheetMenus, sheetCategoryData] = await Promise.all([
     typeof fetchMenusFromSheet === "function" ? fetchMenusFromSheet() : Promise.resolve(null),
-    typeof fetchCategoryMapFromSheet === "function" ? fetchCategoryMapFromSheet() : Promise.resolve(null)
+    typeof fetchCategoryDataFromSheet === "function" ? fetchCategoryDataFromSheet() : Promise.resolve(null)
   ]);
 
-  if (sheetCategoryMap && Object.keys(sheetCategoryMap).length > 0) {
-    const cleanMap = typeof sanitizeCategoryMap === "function" ? sanitizeCategoryMap(sheetCategoryMap) : sheetCategoryMap;
+  if (!hasUserMutated && sheetCategoryData) {
+    const cleanData =
+      typeof sanitizeCategoryData === "function"
+        ? sanitizeCategoryData(sheetCategoryData)
+        : normalizeMenuCategoryData(sheetCategoryData);
     try {
-      localStorage.setItem(CATEGORY_MAP_STORAGE_KEY, JSON.stringify(cleanMap));
+      localStorage.setItem(CATEGORY_DATA_STORAGE_KEY, JSON.stringify(cleanData));
     } catch (e) {}
   }
 
-  if (sheetMenus && sheetMenus.length > 0) {
+  if (!hasUserMutated && Array.isArray(sheetMenus)) {
     menus = sheetMenus;
     try {
       localStorage.setItem(STORAGE_MENUS_KEY, JSON.stringify(menus));

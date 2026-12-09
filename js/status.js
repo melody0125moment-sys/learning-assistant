@@ -484,6 +484,12 @@ async function initStatusPage() {
 
   if (seq !== statusLoadSeq) return;
 
+  if (Array.isArray(latestMenus) && latestMenus.length > 0) {
+    try {
+      localStorage.setItem(STATUS_MENUS_KEY, JSON.stringify(latestMenus));
+    } catch (e) {}
+  }
+
   const combinedSheetRecords = {};
   monthMaps.forEach((recMap) => {
     if (recMap && typeof recMap === "object") {

@@ -8,6 +8,7 @@ const MENUS_KEY_FALLBACK = typeof STORAGE_MENUS_KEY !== "undefined"
 const newMainCatInput = document.getElementById("new-main-cat-input");
 const addMainCatBtn = document.getElementById("add-main-cat-btn");
 const categoryListEl = document.getElementById("category-list");
+let hasCategoryMutated = false;
 
 function generateCatId(prefix) {
     return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -85,6 +86,7 @@ function saveCategoryData(data) {
 function addMainCategory(name) {
     const trimmed = String(name || "").trim();
     if (!trimmed) return;
+    hasCategoryMutated = true;
     const data = loadCategoryData();
     const duplicate = data.mains.some((m) => m.name === trimmed);
     if (!duplicate) {
@@ -101,6 +103,7 @@ function deleteMainCategory(mainId) {
     const data = loadCategoryData();
     const exists = data.mains.some((m) => m.id === mainId);
     if (!exists) return;
+    hasCategoryMutated = true;
     data.mains = data.mains.filter((m) => m.id !== mainId);
     data.subs = data.subs.filter((s) => s.mainId !== mainId);
     saveCategoryData(data);
@@ -110,6 +113,7 @@ function deleteMainCategory(mainId) {
 function addSubCategory(mainId, subName) {
     const trimmedSub = String(subName || "").trim();
     if (!mainId || !trimmedSub) return;
+    hasCategoryMutated = true;
     const data = loadCategoryData();
     const parentMain = data.mains.find((m) => m.id === mainId);
     if (!parentMain) return;
@@ -129,6 +133,7 @@ function addSubCategory(mainId, subName) {
 }
 
 function deleteSubCategory(subId) {
+    hasCategoryMutated = true;
     const data = loadCategoryData();
     data.subs = data.subs.filter((s) => s.id !== subId);
     saveCategoryData(data);
@@ -138,6 +143,7 @@ function deleteSubCategory(subId) {
 function renameMainCategory(mainId, nextName) {
     const trimmed = String(nextName || "").trim();
     if (!mainId || !trimmed) return;
+    hasCategoryMutated = true;
     const data = loadCategoryData();
     const target = data.mains.find((m) => m.id === mainId);
     if (!target) return;
@@ -149,6 +155,7 @@ function renameMainCategory(mainId, nextName) {
 function renameSubCategory(subId, nextName) {
     const trimmed = String(nextName || "").trim();
     if (!subId || !trimmed) return;
+    hasCategoryMutated = true;
     const data = loadCategoryData();
     const target = data.subs.find((s) => s.id === subId);
     if (!target) return;
@@ -350,7 +357,7 @@ async function initCategories() {
 
     if (typeof fetchCategoryDataFromSheet === "function") {
         const sheetData = await fetchCategoryDataFromSheet();
-        if (sheetData && (sheetData.mains.length > 0 || sheetData.subs.length > 0)) {
+        if (!hasCategoryMutated && sheetData && (sheetData.mains.length > 0 || sheetData.subs.length > 0)) {
             const localData = loadCategoryData();
             const merged = normalizeCategoryData(sheetData);
 
@@ -380,7 +387,9 @@ async function initCategories() {
             try {
                 localStorage.setItem(CATEGORY_DATA_KEY, JSON.stringify(merged));
             } catch (e) { }
-            renderCategories();
+            if (!hasCategoryMutated) {
+                renderCategories();
+            }
         }
     }
 }
