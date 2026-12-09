@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>単語メモ | 学習トラッカー</title>
+  <link rel="stylesheet" href="css/word.css" />
+</head>
+<body>
+  <header class="page-header">
+    <h1 class="page-title">単語メモ</h1>
+  </header>
+
+  <main class="word-container">
+    <div class="lang-tabs" role="tablist" aria-label="言語切り替え">
+      <button id="tab-en" class="lang-tab is-active" type="button" role="tab" aria-selected="true" data-lang="en">
+        英語
+      </button>
+      <button id="tab-ko" class="lang-tab" type="button" role="tab" aria-selected="false" data-lang="ko">
+        韓国語
+      </button>
+    </div>
+
+    <section class="word-card" aria-label="単語入力フォーム">
+      <form id="word-form" class="word-form">
+        <div class="form-row">
+          <label class="form-label" for="word-input">単語・表現</label>
+          <input id="word-input" name="word" type="text" class="form-input" />
+        </div>
+
+       <div class="form-row">
+          <label class="form-label" for="pos-input">品詞</label>
+          <select id="pos-input" name="pos" class="form-input">
+            <option value="">選択しない</option>
+            <option value="名詞">名詞</option>
+            <option value="動詞">動詞</option>
+            <option value="形容詞">形容詞</option>
+            <option value="副詞">副詞</option>
+            <option value="表現・フレーズ">表現・フレーズ</option>
+            <option value="その他">その他</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <label class="form-label" for="meaning-input">訳</label>
+          <input id="meaning-input" name="meaning" type="text" class="form-input" />
+        </div>
+
+        <div class="form-row">
+          <label class="form-label" for="note-input">補足</label>
+          <textarea id="note-input" name="note" class="form-textarea" rows="2"></textarea>
+        </div>
+
+        <div class="form-actions">
+          <button id="btn-clear-word" type="button" class="btn-clear-word">クリア</button>
+          <button id="btn-cancel-edit" type="button" class="btn-cancel-edit" hidden>キャンセル</button>
+          <button id="btn-submit-word" type="submit" class="btn-add-word">追加する</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="word-list-card" aria-label="保存した単語メモ一覧">
+      <div class="word-list-head">
+        <h2 id="list-heading" class="word-list-title">英語のメモ</h2>
+        <span id="word-count" class="word-count">0件</span>
+      </div>
+      <ul id="word-list" class="word-list"></ul>
+      <p id="word-empty" class="word-empty">まだメモはありません。気になった表現をサクッと残してみよう。</p>
+      <button id="btn-toggle-more" type="button" class="btn-toggle-more" hidden>もっと見る</button>
+    </section>
+  </main>
+
+  <script src="js/word.js"></script>
+</body>
+</html>

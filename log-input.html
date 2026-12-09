@@ -33,17 +33,20 @@
           <label>学習時間</label>
           <div class="time-inputs">
             <div class="time-unit">
-              <select id="study-hours" aria-label="時間"></select>
+              <input id="study-hours" type="number" min="0" max="99" step="1" aria-label="時間" />
               <span>時間</span>
             </div>
             <div class="time-unit">
-              <select id="study-mins" aria-label="分"></select>
+              <input id="study-mins" type="number" min="0" max="59" step="1" aria-label="分" />
               <span>分</span>
             </div>
           </div>
         </div>
       </div>
-      <p id="timer-summary" class="timer-summary">計測時間は0時間0分です。</p>
+      <div class="timer-summary-row">
+        <p id="timer-summary" class="timer-summary">計測時間は0時間0分です。</p>
+        <button id="apply-timer-btn" type="button" class="btn-apply-timer">反映する</button>
+      </div>
     </div>
 
     <div class="card">

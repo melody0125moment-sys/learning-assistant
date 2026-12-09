@@ -31,18 +31,30 @@ function getMeasuredMinutesForDate(dateStr) {
   }
 }
 
-function clearTimerStateForDate(dateStr) {
-  if (!dateStr) return;
-  try {
-    localStorage.removeItem(`study_timer_total_${dateStr}`);
-    localStorage.removeItem(`study_timer_running_${dateStr}`);
-  } catch (e) {}
-}
-
 function renderTimerSummary(dateStr) {
   if (!timerSummaryEl) return;
   const mins = getMeasuredMinutesForDate(dateStr);
   timerSummaryEl.textContent = `計測時間は${formatHoursMinutes(mins)}です。`;
+}
+
+const applyTimerBtn = document.getElementById("apply-timer-btn");
+
+if (applyTimerBtn) {
+  applyTimerBtn.addEventListener("click", () => {
+    const dateStr = dateEl ? dateEl.value : "";
+    if (!dateStr) return;
+
+    const mins = getMeasuredMinutesForDate(dateStr);
+    const h = Math.min(15, Math.floor(mins / 60));
+    const m = mins % 60;
+
+    if (hoursEl) {
+      hoursEl.value = String(h);
+    }
+    if (minsEl) {
+      minsEl.value = String(m);
+    }
+  });
 }
 
 function updateSaveButtonLabel(hasExistingRecord) {
@@ -51,20 +63,11 @@ function updateSaveButtonLabel(hasExistingRecord) {
 }
 
 function initTimeSelects() {
-  hoursEl.innerHTML = "";
-  for (let h = 0; h <= 15; h++) {
-    const opt = document.createElement("option");
-    opt.value = String(h);
-    opt.textContent = String(h);
-    hoursEl.appendChild(opt);
+  if (hoursEl) {
+    hoursEl.value = "0";
   }
-
-  minsEl.innerHTML = "";
-  for (let m = 0; m < 60; m += 5) {
-    const opt = document.createElement("option");
-    opt.value = String(m);
-    opt.textContent = String(m);
-    minsEl.appendChild(opt);
+  if (minsEl) {
+    minsEl.value = "0";
   }
 }
 
@@ -379,10 +382,9 @@ const localMenus = loadLocalMenus();
 
     const json = recordJson;
     if (json && json.ok && json.record) {
-      const totalMin = Number(json.record.minutes || 0);
-      hoursEl.value = String(Math.min(15, Math.floor(totalMin / 60)));
-      const nearestMin = Math.round((totalMin % 60) / 5) * 5;
-      minsEl.value = String(nearestMin === 60 ? 0 : nearestMin);
+      const totalMin = Math.max(0, Number(json.record.minutes || 0));
+      hoursEl.value = String(Math.floor(totalMin / 60));
+      minsEl.value = String(totalMin % 60);
       freeMemoEl.value = json.record.memo || "";
 
       if (json.record.state) {

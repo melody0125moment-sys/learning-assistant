@@ -215,10 +215,11 @@ function renderTimerUI() {
   timerTotalEl.textContent = `本日の計測合計：${formatHoursMinutes(totalMins)}`;
 
   if (isRunning) {
+    const currentElapsedMins = Math.max(0, Math.round((Date.now() - runningStart) / 60000));
     toggleBtn.textContent = "終了";
     toggleBtn.classList.remove("is-start");
     toggleBtn.classList.add("is-stop");
-    timerStatusEl.textContent = "計測中...";
+    timerStatusEl.textContent = `現在の計測時間：${formatHoursMinutes(currentElapsedMins)}`;
   } else {
     toggleBtn.textContent = "開始";
     toggleBtn.classList.remove("is-stop");
@@ -282,3 +283,159 @@ historyMoreBtn.addEventListener("click", () => {
 });
 
 renderTimerUI();
+
+const THIRTY_MIN_MS = 30 * 60 * 1000;
+let focusTargetTime = null;
+let focusStartTime = null;
+let alarmIntervalId = null;
+let audioCtx = null;
+
+const btn30mTimer = document.getElementById("btn-30m-timer");
+const activeLabel30m = document.getElementById("mobile-30m-active-label");
+const runningText30m = document.getElementById("mobile-30m-running-text");
+const btn30mCancel = document.getElementById("btn-30m-cancel");
+const alarmTopPopup = document.getElementById("alarm-top-popup");
+const btnAlarmStop = document.getElementById("btn-alarm-stop");
+
+function reset30mTimerState() {
+  focusTargetTime = null;
+  focusStartTime = null;
+  if (btn30mTimer) {
+    btn30mTimer.hidden = false;
+    btn30mTimer.textContent = "30分タイマー";
+  }
+  if (activeLabel30m) {
+    activeLabel30m.hidden = true;
+  }
+  if (runningText30m) {
+    runningText30m.hidden = true;
+    runningText30m.textContent = "";
+  }
+  if (btn30mCancel) {
+    btn30mCancel.hidden = true;
+  }
+}
+function ensureAudioContext() {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return null;
+  if (!audioCtx) {
+    audioCtx = new AudioContextClass();
+  }
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+  return audioCtx;
+}
+
+function playSoftChime() {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(523.25, now); // 控えめなC5
+
+  // かなり静かな音量に設定
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.025, now + 0.05);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+
+  osc.start(now);
+  osc.stop(now + 0.62);
+}
+
+function formatHourMinuteJp(ms) {
+  const d = new Date(ms);
+  return `${d.getHours()}時${d.getMinutes()}分`;
+}
+
+function startAlarmLoop() {
+  stopAlarmLoop();
+  if (alarmTopPopup) {
+    alarmTopPopup.hidden = false;
+  }
+  playSoftChime();
+  alarmIntervalId = setInterval(() => {
+    playSoftChime();
+  }, 4000);
+}
+
+function stopAlarmLoop() {
+  if (alarmIntervalId) {
+    clearInterval(alarmIntervalId);
+    alarmIntervalId = null;
+  }
+  if (alarmTopPopup) {
+    alarmTopPopup.hidden = true;
+  }
+}
+
+function update30mTimerState() {
+  if (!focusTargetTime || !focusStartTime) return;
+
+  const now = Date.now();
+  const elapsedMins = Math.max(0, Math.floor((now - focusStartTime) / 60000));
+  if (runningText30m) {
+    runningText30m.textContent = `通知時刻：${formatHourMinuteJp(focusTargetTime)}（${elapsedMins}分経過）`;
+  }
+
+  if (now >= focusTargetTime) {
+    reset30mTimerState();
+    startAlarmLoop();
+  }
+}
+
+if (btn30mTimer) {
+  btn30mTimer.addEventListener("click", () => {
+    ensureAudioContext();
+    stopAlarmLoop();
+
+    const toggleBtn = document.getElementById("timer-toggle-btn");
+    if (toggleBtn && toggleBtn.classList.contains("is-start")) {
+      toggleBtn.click();
+    }
+
+    const now = Date.now();
+    focusStartTime = now;
+    focusTargetTime = now + THIRTY_MIN_MS;
+    if (btn30mTimer) {
+      btn30mTimer.hidden = true;
+    }
+    if (activeLabel30m) {
+      activeLabel30m.hidden = false;
+    }
+    if (runningText30m) {
+      runningText30m.hidden = false;
+    }
+    if (btn30mCancel) {
+      btn30mCancel.hidden = false;
+    }
+    update30mTimerState();
+  });
+}
+
+if (btn30mCancel) {
+  btn30mCancel.addEventListener("click", () => {
+    stopAlarmLoop();
+    reset30mTimerState();
+  });
+}
+
+if (btnAlarmStop) {
+  btnAlarmStop.addEventListener("click", () => {
+    stopAlarmLoop();
+    if (btn30mTimer && !focusTargetTime) {
+      btn30mTimer.textContent = "30分タイマー";
+    }
+  });
+}
+
+setInterval(() => {
+  update30mTimerState();
+}, 1000);

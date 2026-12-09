@@ -319,6 +319,33 @@
   text-align: right;
 }
 
+.timer-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.timer-summary-row .timer-summary {
+  margin: 0;
+}
+
+.btn-apply-timer {
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: 1px solid #b7d4bc;
+  background: #e9f3ea;
+  color: #2f5233;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-apply-timer:hover {
+  background: #d8eadb;
+}
+
 #status {
   margin-top: 10px;
   font-size: 13px;
