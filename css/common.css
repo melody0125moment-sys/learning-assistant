@@ -277,7 +277,7 @@ h2 {
   margin-bottom: 14px;
 }
 
-.card + .card {
+.card+.card {
   margin-top: 14px;
 }
 
@@ -413,6 +413,7 @@ textarea {
 }
 
 @media (max-width: 640px) {
+
   html,
   body {
     overflow-x: clip;
@@ -466,5 +467,11 @@ textarea {
   .list-caption,
   .help-text {
     line-height: 1.65;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px;
   }
 }
