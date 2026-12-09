@@ -1,0 +1,284 @@
+const timerDateLabelEl = document.getElementById("timer-date-label");
+const timerTotalEl = document.getElementById("timer-total-label");
+const timerStatusEl = document.getElementById("timer-status");
+const toggleBtn = document.getElementById("timer-toggle-btn");
+
+const historyToggleBtn = document.getElementById("history-toggle-btn");
+const historyChevronEl = document.getElementById("history-chevron");
+const historyPanelEl = document.getElementById("history-panel");
+const historyListEl = document.getElementById("history-list");
+const historyMoreBtn = document.getElementById("history-more-btn");
+
+const INITIAL_VISIBLE_COUNT = 5;
+let isHistoryOpen = false;
+let showAllHistory = false;
+
+function getJstDateStr(ms = Date.now()) {
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  });
+  return formatter.format(new Date(ms));
+}
+
+function formatJstDate(ms) {
+  const formatter = new Intl.DateTimeFormat("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  });
+  return formatter.format(new Date(ms));
+}
+
+function formatJstTime(ms) {
+  const formatter = new Intl.DateTimeFormat("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false
+  });
+  return formatter.format(new Date(ms));
+}
+
+function formatSessionRange(startMs, endMs) {
+  const startDate = formatJstDate(startMs);
+  const endDate = formatJstDate(endMs);
+  const startTime = formatJstTime(startMs);
+  const endTime = formatJstTime(endMs);
+
+  if (startDate === endDate) {
+    return `${startDate} ${startTime} 〜 ${endTime}`;
+  }
+  return `${startDate} ${startTime} 〜 ${endDate} ${endTime}`;
+}
+
+function getTotalKey(dateStr) {
+  return `study_timer_total_${dateStr}`;
+}
+
+function getRunningKey(dateStr) {
+  return `study_timer_running_${dateStr}`;
+}
+
+function getSessionsKey(dateStr) {
+  return `study_timer_sessions_${dateStr}`;
+}
+
+function loadSessions(dateStr) {
+  if (!dateStr) return [];
+  try {
+    const raw = localStorage.getItem(getSessionsKey(dateStr));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveSessions(dateStr, sessions) {
+  if (!dateStr) return;
+  try {
+    localStorage.setItem(getSessionsKey(dateStr), JSON.stringify(sessions));
+  } catch (e) {}
+}
+
+function recalcAndSaveTotalMinutes(dateStr, sessions) {
+  const sumMins = sessions.reduce((acc, s) => acc + Math.max(0, Number(s.minutes || 0)), 0);
+  try {
+    localStorage.setItem(getTotalKey(dateStr), String(sumMins));
+  } catch (e) {}
+  return sumMins;
+}
+
+function loadTotalMinutes(dateStr) {
+  if (!dateStr) return 0;
+  try {
+    const raw = localStorage.getItem(getTotalKey(dateStr));
+    if (raw !== null) {
+      return Math.max(0, Math.floor(Number(raw) || 0));
+    }
+  } catch (e) {}
+  return recalcAndSaveTotalMinutes(dateStr, loadSessions(dateStr));
+}
+
+function loadRunningStart(dateStr) {
+  if (!dateStr) return null;
+  try {
+    const raw = localStorage.getItem(getRunningKey(dateStr));
+    const ts = Number(raw);
+    return Number.isFinite(ts) && ts > 0 ? ts : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveRunningStart(dateStr, startMs) {
+  if (!dateStr) return;
+  try {
+    if (startMs) {
+      localStorage.setItem(getRunningKey(dateStr), String(startMs));
+    } else {
+      localStorage.removeItem(getRunningKey(dateStr));
+    }
+  } catch (e) {}
+}
+
+function formatHoursMinutes(totalMinutes) {
+  const safeMin = Math.max(0, Math.floor(Number(totalMinutes) || 0));
+  const h = Math.floor(safeMin / 60);
+  const m = safeMin % 60;
+  return `${h}時間${m}分`;
+}
+
+function renderHistory(dateStr) {
+  if (!historyListEl || !historyMoreBtn) return;
+
+  // 新しい時刻（直近の終了時刻）から順に並べる
+  const sessions = loadSessions(dateStr).slice().sort((a, b) => Number(b.endMs || 0) - Number(a.endMs || 0));
+  historyListEl.innerHTML = "";
+
+  if (sessions.length === 0) {
+    const emptyEl = document.createElement("p");
+    emptyEl.className = "history-empty";
+    emptyEl.textContent = "本日の計測履歴はまだありません。";
+    historyListEl.appendChild(emptyEl);
+    historyMoreBtn.hidden = true;
+    return;
+  }
+
+  const visibleSessions = showAllHistory ? sessions : sessions.slice(0, INITIAL_VISIBLE_COUNT);
+
+  visibleSessions.forEach((session) => {
+    const li = document.createElement("li");
+    li.className = "history-item";
+
+    const infoDiv = document.createElement("div");
+
+   const rangeSpan = document.createElement("span");
+    rangeSpan.className = "history-range";
+    rangeSpan.textContent = formatSessionRange(session.startMs, session.endMs);
+
+    const durSpan = document.createElement("span");
+    durSpan.className = "history-duration";
+    durSpan.textContent = `(${Number(session.minutes || 0)}分)`;
+
+    infoDiv.appendChild(rangeSpan);
+    infoDiv.appendChild(durSpan);
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "btn-history-delete";
+    delBtn.textContent = "削除";
+    delBtn.addEventListener("click", () => {
+      const currentSessions = loadSessions(dateStr);
+      const nextSessions = currentSessions.filter((item) => item.id !== session.id);
+      saveSessions(dateStr, nextSessions);
+      recalcAndSaveTotalMinutes(dateStr, nextSessions);
+      if (nextSessions.length <= INITIAL_VISIBLE_COUNT) {
+        showAllHistory = false;
+      }
+      renderTimerUI();
+    });
+
+    li.appendChild(infoDiv);
+    li.appendChild(delBtn);
+    historyListEl.appendChild(li);
+  });
+
+  if (sessions.length > INITIAL_VISIBLE_COUNT) {
+    historyMoreBtn.hidden = false;
+    historyMoreBtn.textContent = showAllHistory ? "閉じる" : "もっと見る";
+  } else {
+    historyMoreBtn.hidden = true;
+  }
+}
+
+function renderTimerUI() {
+  const dateStr = getJstDateStr();
+  try {
+    sessionStorage.setItem("selected_log_date", dateStr);
+  } catch (e) {}
+
+  if (timerDateLabelEl) {
+    timerDateLabelEl.textContent = `日付：${dateStr}`;
+  }
+
+  const totalMins = loadTotalMinutes(dateStr);
+  const runningStart = loadRunningStart(dateStr);
+  const isRunning = Boolean(runningStart);
+
+  timerTotalEl.textContent = `本日の計測合計：${formatHoursMinutes(totalMins)}`;
+
+  if (isRunning) {
+    toggleBtn.textContent = "終了";
+    toggleBtn.classList.remove("is-start");
+    toggleBtn.classList.add("is-stop");
+    timerStatusEl.textContent = "計測中...";
+  } else {
+    toggleBtn.textContent = "開始";
+    toggleBtn.classList.remove("is-stop");
+    toggleBtn.classList.add("is-start");
+    timerStatusEl.textContent = "待機中";
+  }
+
+  renderHistory(dateStr);
+}
+
+toggleBtn.addEventListener("click", () => {
+  const dateStr = getJstDateStr();
+  const runningStart = loadRunningStart(dateStr);
+
+  if (!runningStart) {
+    saveRunningStart(dateStr, Date.now());
+    renderTimerUI();
+  } else {
+    const endMs = Date.now();
+    const elapsedMs = Math.max(0, endMs - runningStart);
+    const elapsedMins = Math.round(elapsedMs / 60000);
+
+    const sessions = loadSessions(dateStr);
+    sessions.push({
+      id: `${runningStart}_${endMs}_${Math.random().toString(36).slice(2, 7)}`,
+      startMs: runningStart,
+      endMs: endMs,
+      minutes: elapsedMins
+    });
+    saveSessions(dateStr, sessions);
+    recalcAndSaveTotalMinutes(dateStr, sessions);
+    saveRunningStart(dateStr, null);
+    renderTimerUI();
+  }
+});
+
+historyToggleBtn.addEventListener("click", () => {
+  isHistoryOpen = !isHistoryOpen;
+  if (!isHistoryOpen) {
+    showAllHistory = false;
+  }
+  historyPanelEl.hidden = !isHistoryOpen;
+  historyToggleBtn.setAttribute("aria-expanded", String(isHistoryOpen));
+  historyChevronEl.textContent = isHistoryOpen ? "▲" : "▼";
+  if (isHistoryOpen) {
+    renderHistory(getJstDateStr());
+  }
+});
+
+historyMoreBtn.addEventListener("click", () => {
+  if (showAllHistory) {
+    showAllHistory = false;
+    isHistoryOpen = false;
+    historyPanelEl.hidden = true;
+    historyToggleBtn.setAttribute("aria-expanded", "false");
+    historyChevronEl.textContent = "▼";
+  } else {
+    showAllHistory = true;
+    renderHistory(getJstDateStr());
+  }
+});
+
+renderTimerUI();

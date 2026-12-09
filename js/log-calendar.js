@@ -81,13 +81,22 @@
 
         let achievedCount = 0;
         let totalCount = menus.length;
+        let importantTotal = 0;
+        let importantAchieved = 0;
 
         if (menus.length > 0) {
             menus.forEach((m) => {
                 const target = Number(m.targetQty || 1);
                 const current = Number(counts[m.id] || 0);
-                if (current >= target) {
+                const isDone = current >= target;
+                if (isDone) {
                     achievedCount += 1;
+                }
+                if (m.important) {
+                    importantTotal += 1;
+                    if (isDone) {
+                        importantAchieved += 1;
+                    }
                 }
             });
         } else if (typeof record.completedItems === "string" && record.completedItems.trim() !== "") {
@@ -96,11 +105,20 @@
         }
 
         const isAllComplete = totalCount > 0 && achievedCount >= totalCount;
+        const isImportantComplete = !isAllComplete && importantTotal > 0 && importantAchieved >= importantTotal;
+
+        let subText = `（${achievedCount}項目達成）`;
+        if (isAllComplete) {
+            subText = "全項目達成！";
+        } else if (isImportantComplete) {
+            subText = "重要項目達成";
+        }
 
         return {
             topText: "記録済",
-            subText: isAllComplete ? "全項目達成！" : `（${achievedCount}項目達成）`,
-            isAllComplete
+            subText,
+            isAllComplete,
+            isImportantComplete
         };
     }
 
@@ -138,7 +156,8 @@
                 "calendar-cell calendar-day" +
                 (dowIndex === 0 ? " is-sun" : dowIndex === 6 ? " is-sat" : "") +
                 (dateKey === todayKey ? " is-today" : "") +
-                (info && info.isAllComplete ? " is-complete" : "");
+                (info && info.isAllComplete ? " is-complete" : "") +
+                (info && info.isImportantComplete ? " is-important-complete" : "");
             btn.setAttribute("aria-label", `${year}年${monthIndex0 + 1}月${day}日の記録を開く`);
 
             const numSpan = document.createElement("span");
@@ -159,7 +178,9 @@
                 if (!isMobile) {
                     const subLine = document.createElement("span");
                     subLine.className =
-                        "calendar-badge-sub" + (info.isAllComplete ? " is-all-complete-text" : "");
+                        "calendar-badge-sub" +
+                        (info.isAllComplete ? " is-all-complete-text" : "") +
+                        (info.isImportantComplete ? " is-important-text" : "");
                     subLine.textContent = info.subText;
                     badgeWrap.appendChild(subLine);
                 }

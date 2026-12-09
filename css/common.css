@@ -1,0 +1,470 @@
+:root {
+  --bg: #f6f7f5;
+  --card: #ffffff;
+  --line: #e2e7e3;
+  --text: #1f2924;
+  --muted: #6b7770;
+  --done-bg: #e7f3eb;
+  --done-border: #78b38c;
+  --accent: #2f5d46;
+  --accent-soft: #eef5f0;
+  --star: #d4941a;
+  --star-soft: #fff4d6;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 64px 16px 72px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.container {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+/* --- ヘッダー・右スライドドロワー・背景グレーアウト --- */
+.site-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  width: 100%;
+  box-sizing: border-box;
+  background: #ffffff;
+  border-bottom: 1px solid var(--line);
+}
+
+.menu-overlay {
+  position: fixed;
+  top: 63px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 40;
+  background: rgba(20, 26, 23, 0.45);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.22s ease, visibility 0.22s ease;
+}
+
+.global-menu {
+  position: fixed;
+  top: 63px;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  width: min(300px, 85vw);
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 16px;
+  background: var(--card);
+  border-left: 1px solid var(--line);
+  box-shadow: -8px 0 24px rgba(31, 41, 36, 0.14);
+  overflow-y: auto;
+  transform: translateX(100%);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.header-container {
+  width: 100%;
+  margin: 0;
+  padding: 12px 24px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.logo a {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.menu-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid #d5dcd7;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.burger-lines {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  width: 18px;
+}
+
+.burger-lines span {
+  display: block;
+  width: 100%;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.close-icon {
+  display: none;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.menu-toggle.active .burger-lines,
+.menu-toggle.is-open .burger-lines {
+  display: none;
+}
+
+.menu-toggle.active .close-icon,
+.menu-toggle.is-open .close-icon {
+  display: block;
+}
+
+.menu-overlay.active,
+.menu-overlay.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.global-menu.active,
+.global-menu.is-open {
+  transform: translateX(0);
+}
+
+.menu-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.menu-list a {
+  display: block;
+  padding: 12px 14px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.menu-list a:hover,
+.menu-list a.active,
+.menu-list a.is-current {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* --- 右下「↑」トップ戻りボタン --- */
+.scroll-top-btn {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 35;
+  width: 46px;
+  height: 46px;
+  border: none;
+  border-radius: 999px;
+  background: #6c8075;
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 6px 18px rgba(31, 41, 36, 0.18);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease, background-color 0.15s ease;
+}
+
+.scroll-top-btn.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.scroll-top-btn:hover {
+  background: var(--accent);
+}
+
+/* --- 見出し・カード・フォーム共通 --- */
+.header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.page-head {
+  margin-bottom: 14px;
+}
+
+h1 {
+  font-size: 20px;
+  margin: 0;
+  font-weight: 700;
+}
+
+h2 {
+  font-size: 15px;
+  margin: 0 0 10px;
+  font-weight: 700;
+}
+
+.sub-caption {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+
+.list-caption {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 12px;
+  line-height: 1.65;
+}
+
+.sp-only-br {
+  display: none;
+}
+
+.nav-link {
+  display: inline-block;
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--accent);
+  background: #fff;
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.nav-link:hover {
+  background: var(--accent-soft);
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+
+.card + .card {
+  margin-top: 14px;
+}
+
+label {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+
+input[type="date"],
+input[type="number"],
+input[type="text"],
+select,
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #d5dcd7;
+  border-radius: 9px;
+  font-size: 14px;
+  background: #fff;
+  color: var(--text);
+}
+
+.btn-primary {
+  padding: 9px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 9px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.list-footer-note {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 12px;
+  line-height: 1.6;
+}
+
+.empty-msg {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0;
+}
+
+.star-slot {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #eab308;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.rank-badge {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  line-height: 30px;
+  text-align: center;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #eef2ef;
+  color: var(--muted);
+}
+
+.target-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid #c3dac9;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.menu-detail-toggle {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary, #2f5d46);
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.menu-detail-toggle:hover {
+  background: #f1f5f9;
+}
+
+.menu-detail-box {
+  display: none;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin-top: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text);
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.menu-detail-box.is-open {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+@media (max-width: 640px) {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  body {
+    padding: 16px 12px 64px;
+  }
+
+  .card {
+    padding: 14px;
+  }
+
+  .header-container {
+    padding: 12px 16px;
+  }
+
+  .global-menu {
+    width: min(280px, 82vw);
+  }
+
+  .nav-links {
+    bottom: 0;
+    max-width: none;
+    padding: 16px;
+    overflow-y: auto;
+  }
+
+  .nav-item {
+    padding: 14px 16px;
+    font-size: 15px;
+  }
+
+  .nav-links.is-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+
+  .nav-item:hover,
+  .nav-item.is-current {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .sp-only-br {
+    display: inline;
+  }
+
+  .list-caption,
+  .help-text {
+    line-height: 1.65;
+  }
+}

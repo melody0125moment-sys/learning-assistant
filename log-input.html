@@ -5,8 +5,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>学習記録</title>
-  <link rel="stylesheet" href="css/style.css" />
-  <link rel="stylesheet" href="css/sp.css" media="(max-width: 640px)" />
+  <link rel="stylesheet" href="css/common.css" />
+  <link rel="stylesheet" href="css/log-input.css" />
 </head>
 
 <body>
@@ -23,7 +23,7 @@
 <h1>学習記録</h1>
     </div>
 
-    <div class="card">
+    <div class="card card-time">
       <div class="top-row">
         <div>
           <label for="log-date">日付</label>
@@ -43,6 +43,7 @@
           </div>
         </div>
       </div>
+      <p id="timer-summary" class="timer-summary">計測時間は0時間0分です。</p>
     </div>
 
     <div class="card">
@@ -64,7 +65,9 @@
     </div>
 
     <button id="save-btn" type="button" class="btn-save">保存する</button>
-    <p id="status"></p>
+      <button id="clear-btn" type="button" class="btn-clear">内容をクリアする</button>
+      <a href="log-calendar.html" class="btn-back-calendar">カレンダーへ戻る</a>
+      <p id="status"></p>
   </div>
 
   <script src="js/common.js"></script>

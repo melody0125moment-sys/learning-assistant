@@ -1,0 +1,376 @@
+.add-grid.add-grid-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.add-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.add-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.add-grid input[type="text"],
+.add-grid input[type="number"],
+.add-grid .edit-detail-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.add-grid .important-toggle-form {
+  height: 36px;
+}
+
+.add-grid .btn-primary {
+  width: auto;
+  min-width: 108px;
+  padding: 10px 22px;
+}
+
+.important-toggle-form {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid #d5dcd7;
+  background: #fff;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.important-toggle-form.is-active {
+  background: var(--star-soft);
+  border-color: var(--star);
+  color: #8a5a05;
+}
+
+.menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  position: relative;
+}
+
+.menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+  will-change: transform;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.menu-row.is-dragging {
+  transition: none;
+  z-index: 20;
+  border-color: var(--accent);
+  box-shadow: 0 10px 24px rgba(31, 41, 36, 0.16);
+  background: #fafdfb;
+  touch-action: none;
+}
+
+.menu-row.is-shifting {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.menu-left-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.menu-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.menu-row.is-important .rank-badge {
+  background: #eef2ef;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.menu-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.menu-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.edit-inline-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.menu-row.is-editing .menu-left-group {
+  flex-direction: column;
+  align-items: stretch;
+  flex: 1 1 auto;
+}
+
+.menu-row.is-editing .menu-left {
+  margin-bottom: 4px;
+}
+
+.menu-row.is-editing .edit-inline-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.edit-sub-row {
+  display: grid;
+  grid-template-columns: 90px 1fr auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.menu-row.is-editing .edit-name-input,
+.menu-row.is-editing .edit-target-input,
+.menu-row.is-editing .edit-unit-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.menu-row.is-editing .important-toggle-form {
+  height: 36px;
+}
+
+.btn-cancel {
+  padding: 6px 10px;
+  border: 1px solid #d5dcd7;
+  border-radius: 8px;
+  background: #fafbfa;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-cancel:hover {
+  background: #eef2ef;
+  color: var(--text);
+}
+
+.edit-inline-grid input {
+  padding: 5px 8px;
+  font-size: 13px;
+  border: 1px solid #cbd4ce;
+  border-radius: 7px;
+  background: #fff;
+  color: var(--text);
+}
+
+.edit-name-input {
+  width: 170px;
+}
+
+.edit-target-input {
+  width: 72px;
+}
+
+.edit-unit-input {
+  width: 76px;
+}
+
+.menu-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.btn-edit {
+  padding: 6px 10px;
+  border: 1px solid #d5dcd7;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-imp {
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid #d5dcd7;
+  background: #fff;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-imp.is-active {
+  background: var(--star-soft);
+  border-color: var(--star);
+  color: #8a5a05;
+}
+
+.btn-del {
+  padding: 6px 10px;
+  border: 1px solid #e6cfcf;
+  border-radius: 8px;
+  background: #fff;
+  color: #8b3a3a;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.edit-detail-input {
+  width: 100%;
+  min-height: 54px;
+  margin-top: 6px;
+  padding: 6px 8px;
+  box-sizing: border-box;
+  font-size: 12px;
+  line-height: 1.5;
+  border: 1px solid #cbd4ce;
+  border-radius: 7px;
+  background: #fff;
+  color: var(--text);
+  resize: vertical;
+}
+
+#sync-status {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 10px;
+  min-height: 18px;
+}
+
+@media (max-width: 640px) {
+  .add-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .add-grid .span-full {
+    grid-column: 1 / -1;
+  }
+
+  .add-grid.add-grid-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .add-fields {
+    width: 100%;
+  }
+
+  .add-actions {
+    width: 100%;
+    margin-top: 8px;
+  }
+
+  .add-grid .btn-primary {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .edit-sub-row {
+    grid-template-columns: 64px 1fr auto;
+    gap: 6px;
+  }
+
+  .menu-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .menu-row.is-editing {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .menu-row.is-editing .menu-left-group {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .menu-row.is-editing .menu-left-group > div {
+    flex: 0 0 auto;
+  }
+
+  .edit-name-input,
+  .edit-target-input,
+  .edit-unit-input {
+    width: 100%;
+    flex: 1 1 80px;
+  }
+
+  .menu-row.is-editing .edit-name-input,
+  .menu-row.is-editing .edit-target-input,
+  .menu-row.is-editing .edit-unit-input {
+    height: 36px;
+    min-height: 0;
+    flex: 0 0 auto;
+  }
+
+  .menu-actions {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .menu-row.is-editing .menu-actions {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    margin-top: 4px;
+  }
+
+  .menu-row.is-editing .menu-actions .btn-primary,
+  .menu-row.is-editing .menu-actions .btn-cancel {
+    min-width: 108px;
+    padding: 9px 18px;
+    text-align: center;
+  }
+}

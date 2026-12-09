@@ -1,6 +1,7 @@
 let activeMenus = loadLocalMenus();
 let counts = {};
 let extraItems = [];
+let loadRequestId = 0;
 
 const dateEl = document.getElementById("log-date");
 const hoursEl = document.getElementById("study-hours");
@@ -9,7 +10,45 @@ const priorityListEl = document.getElementById("priority-list");
 const extraListEl = document.getElementById("extra-list");
 const freeMemoEl = document.getElementById("free-memo");
 const saveBtn = document.getElementById("save-btn");
+const clearBtn = document.getElementById("clear-btn");
 const statusEl = document.getElementById("status");
+const timerSummaryEl = document.getElementById("timer-summary");
+
+function formatHoursMinutes(totalMinutes) {
+  const safeMin = Math.max(0, Math.floor(Number(totalMinutes) || 0));
+  const h = Math.floor(safeMin / 60);
+  const m = safeMin % 60;
+  return `${h}時間${m}分`;
+}
+
+function getMeasuredMinutesForDate(dateStr) {
+  if (!dateStr) return 0;
+  try {
+    const raw = localStorage.getItem(`study_timer_total_${dateStr}`);
+    return Math.max(0, Math.floor(Number(raw) || 0));
+  } catch (e) {
+    return 0;
+  }
+}
+
+function clearTimerStateForDate(dateStr) {
+  if (!dateStr) return;
+  try {
+    localStorage.removeItem(`study_timer_total_${dateStr}`);
+    localStorage.removeItem(`study_timer_running_${dateStr}`);
+  } catch (e) {}
+}
+
+function renderTimerSummary(dateStr) {
+  if (!timerSummaryEl) return;
+  const mins = getMeasuredMinutesForDate(dateStr);
+  timerSummaryEl.textContent = `計測時間は${formatHoursMinutes(mins)}です。`;
+}
+
+function updateSaveButtonLabel(hasExistingRecord) {
+  if (!saveBtn) return;
+  saveBtn.textContent = hasExistingRecord ? "変更する" : "保存する";
+}
 
 function initTimeSelects() {
   hoursEl.innerHTML = "";
@@ -246,11 +285,13 @@ async function getLatestMenusForNewDate() {
 }
 
 async function loadRecord(dateStr) {
+  const reqId = ++loadRequestId;
   try {
     sessionStorage.setItem("selected_log_date", dateStr);
   } catch (e) {}
- const localMenus = loadLocalMenus();
+const localMenus = loadLocalMenus();
   resetToMenuSet(localMenus);
+  renderTimerSummary(dateStr);
 
   let hasCache = false;
   try {
@@ -302,8 +343,10 @@ async function loadRecord(dateStr) {
   } catch (e) {}
 
   if (hasCache) {
+    updateSaveButtonLabel(true);
     renderAll();
   } else {
+    updateSaveButtonLabel(false);
     priorityListEl.innerHTML = '<p class="empty-msg">読み込み中...</p>';
     extraListEl.innerHTML = '<p class="empty-msg">読み込み中...</p>';
   }
@@ -316,11 +359,13 @@ async function loadRecord(dateStr) {
 
   statusEl.textContent = `${dateStr} の記録を確認中...`;
 
-  try {
+ try {
     const [sheetMenus, recordJson] = await Promise.all([
       fetchMenusFromSheet(),
       fetch(`${GAS_URL}?date=${encodeURIComponent(dateStr)}`).then((r) => r.json())
     ]);
+
+    if (reqId !== loadRequestId || dateEl.value !== dateStr) return;
 
     let latestMenus = localMenus;
     if (sheetMenus && sheetMenus.length > 0) {
@@ -392,9 +437,11 @@ async function loadRecord(dateStr) {
           extraItems = json.record.state.extraItems;
         }
       }
+      updateSaveButtonLabel(true);
       renderAll();
       statusEl.textContent = `${dateStr} の記録を表示しています。`;
     } else {
+      updateSaveButtonLabel(hasCache);
       renderAll();
       statusEl.textContent = `${dateStr} は新規入力です。`;
     }
@@ -452,9 +499,32 @@ saveBtn.addEventListener("click", async () => {
       body: JSON.stringify(payload)
     });
     statusEl.textContent = `${dateVal}（${timeLabel}）の記録を保存しました。`;
+    window.location.href = "log-calendar.html";
   } catch (err) {
     statusEl.textContent = "保存エラー: " + err.message;
   }
+});
+
+clearBtn.addEventListener("click", () => {
+  loadRequestId++;
+  const dateVal = dateEl.value;
+  resetToMenuSet(loadLocalMenus());
+  renderAll();
+  updateSaveButtonLabel(false);
+
+  if (dateVal) {
+    try {
+      localStorage.removeItem(`study_log_cache_${dateVal}`);
+    } catch (e) {}
+    clearTimerStateForDate(dateVal);
+    renderTimerSummary(dateVal);
+    statusEl.textContent = `${dateVal} の入力内容をクリアしました。`;
+  } else {
+    renderTimerSummary("");
+    statusEl.textContent = "入力内容をクリアしました。";
+  }
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
 dateEl.addEventListener("change", () => {

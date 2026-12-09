@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>学習タイマー</title>
+  <link rel="stylesheet" href="css/common.css" />
+  <link rel="stylesheet" href="css/timer.css" />
+</head>
+
+<body>
+  <div id="header-placeholder"></div>
+
+  <div class="container">
+    <div class="page-head">
+      <h1>学習タイマー</h1>
+    </div>
+
+    <div class="card timer-card">
+      <div class="timer-summary-block">
+        <p id="timer-date-label" class="timer-date-label"></p>
+        <p id="timer-total-label" class="timer-total">本日の計測合計：0時間0分</p>
+        <p id="timer-status" class="timer-status">待機中</p>
+      </div>
+
+      <div class="timer-circle-wrap">
+        <button id="timer-toggle-btn" type="button" class="btn-timer-circle is-start">
+          開始
+        </button>
+      </div>
+
+      <a href="log-input.html" class="btn-go-log">学習記録で確認・編集する</a>
+    </div>
+
+    <div class="card history-card">
+      <button id="history-toggle-btn" type="button" class="history-accordion-btn" aria-expanded="false">
+        <span>開始・終了の履歴を見る</span>
+        <span id="history-chevron" class="history-chevron">▼</span>
+      </button>
+
+      <div id="history-panel" class="history-panel" hidden>
+        <ul id="history-list" class="history-list"></ul>
+        <button id="history-more-btn" type="button" class="btn-history-more" hidden>
+          もっと見る
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script src="js/timer.js"></script>
+</body>
+
+</html>

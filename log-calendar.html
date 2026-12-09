@@ -1,12 +1,14 @@
 <!DOCTYPE html>
 <html lang="ja">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>学習カレンダー</title>
-  <link rel="stylesheet" href="css/style.css" />
-  <link rel="stylesheet" href="css/sp.css" media="(max-width: 640px)" />
+  <link rel="stylesheet" href="css/common.css" />
+  <link rel="stylesheet" href="css/log-calendar.css" />
 </head>
+
 <body>
   <div id="header-placeholder"></div>
 
@@ -33,10 +35,24 @@
       <h2 id="cal-heading"></h2>
       <div id="calendar-grid" class="calendar-grid"></div>
       <p id="cal-status" class="sub-caption"></p>
+
+      <div id="calendar-grid" class="calendar-grid"></div>
+      <p id="cal-status" class="list-footer-note"></p>
+      <div class="calendar-legend" aria-label="カレンダーの色凡例">
+        <span class="calendar-legend-item">
+          <span>重要項目達成</span>
+          <span class="calendar-legend-swatch is-important" aria-hidden="true"></span>
+        </span>
+        <span class="calendar-legend-item">
+          <span>全項目達成</span>
+          <span class="calendar-legend-swatch is-all" aria-hidden="true"></span>
+        </span>
+      </div>
     </div>
   </div>
 
   <script src="js/common.js"></script>
   <script src="js/log-calendar.js"></script>
 </body>
+
 </html>
