@@ -95,6 +95,104 @@ function recalcAndSaveTotalMinutes(dateStr, sessions) {
   return sumMins;
 }
 
+async function syncTimerToSheet(dateStr, sessions) {
+  if (!dateStr || typeof GAS_URL === "undefined" || !GAS_URL || GAS_URL.includes("ここにGAS")) {
+    return;
+  }
+  try {
+    await fetch(GAS_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "saveTimer",
+        date: dateStr,
+        sessions: sessions
+      })
+    });
+  } catch (e) {}
+}
+
+async function pullTimerFromSheet(dateStr) {
+  if (!dateStr || typeof GAS_URL === "undefined" || !GAS_URL || GAS_URL.includes("ここにGAS")) {
+    return;
+  }
+  try {
+    const res = await fetch(`${GAS_URL}?type=timer&date=${encodeURIComponent(dateStr)}`);
+    const json = await res.json();
+    if (!json || !json.ok || !Array.isArray(json.sessions)) return;
+
+    const remoteSessions = json.sessions;
+    const localSessions = loadSessions(dateStr);
+
+    if (remoteSessions.length === 0 && localSessions.length === 0) return;
+
+    const mergedMap = new Map();
+    remoteSessions.forEach((s) => {
+      if (s && s.id) mergedMap.set(String(s.id), s);
+    });
+    localSessions.forEach((s) => {
+      if (s && s.id) mergedMap.set(String(s.id), s);
+    });
+
+    const mergedSessions = Array.from(mergedMap.values()).sort(
+      (a, b) => Number(a.endMs || 0) - Number(b.endMs || 0)
+    );
+    saveSessions(dateStr, mergedSessions);
+    recalcAndSaveTotalMinutes(dateStr, mergedSessions);
+    renderTimerUI();
+  } catch (e) {}
+}
+
+async function syncTimerToSheet(dateStr, sessions) {
+  if (!dateStr || typeof GAS_URL === "undefined" || !GAS_URL || GAS_URL.includes("ここにGAS")) {
+    return;
+  }
+  try {
+    await fetch(GAS_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "saveTimer",
+        date: dateStr,
+        sessions: sessions
+      })
+    });
+  } catch (e) {}
+}
+
+async function pullTimerFromSheet(dateStr) {
+  if (!dateStr || typeof GAS_URL === "undefined" || !GAS_URL || GAS_URL.includes("ここにGAS")) {
+    return;
+  }
+  try {
+    const res = await fetch(`${GAS_URL}?type=timer&date=${encodeURIComponent(dateStr)}`);
+    const json = await res.json();
+    if (!json || !json.ok || !Array.isArray(json.sessions)) return;
+
+    const remoteSessions = json.sessions;
+    const localSessions = loadSessions(dateStr);
+
+    if (remoteSessions.length === 0 && localSessions.length === 0) return;
+
+    const mergedMap = new Map();
+    remoteSessions.forEach((s) => {
+      if (s && s.id) mergedMap.set(String(s.id), s);
+    });
+    localSessions.forEach((s) => {
+      if (s && s.id) mergedMap.set(String(s.id), s);
+    });
+
+    const mergedSessions = Array.from(mergedMap.values()).sort(
+      (a, b) => Number(a.endMs || 0) - Number(b.endMs || 0)
+    );
+    saveSessions(dateStr, mergedSessions);
+    recalcAndSaveTotalMinutes(dateStr, mergedSessions);
+    renderTimerUI();
+  } catch (e) {}
+}
+
 function loadTotalMinutes(dateStr) {
   if (!dateStr) return 0;
   try {
@@ -183,6 +281,7 @@ function renderHistory(dateStr) {
         showAllHistory = false;
       }
       renderTimerUI();
+      syncTimerToSheet(dateStr, nextSessions);
     });
 
     li.appendChild(infoDiv);
@@ -253,6 +352,7 @@ toggleBtn.addEventListener("click", () => {
     recalcAndSaveTotalMinutes(dateStr, sessions);
     saveRunningStart(dateStr, null);
     renderTimerUI();
+    syncTimerToSheet(dateStr, sessions);
   }
 });
 

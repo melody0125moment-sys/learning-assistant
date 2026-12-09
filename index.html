@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ホーム | 学習トラッカー</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <link rel="stylesheet" href="css/common.css" />
+  <link rel="stylesheet" href="css/index.css" />
+</head>
+
+<body>
+  <div id="header-placeholder"></div>
+
+  <main class="container home-container">
+    <section class="card home-hero">
+      <p id="home-date-label" class="home-date"></p>
+      <h1 class="home-title">本日の学習進捗</h1>
+      <div class="home-summary-grid">
+        <div class="home-stat">
+          <span class="home-stat-label">本日の計測時間</span>
+          <strong id="home-timer-total" class="home-stat-value">0時間0分</strong>
+        </div>
+        <div class="home-stat">
+          <span class="home-stat-label">達成項目数</span>
+          <strong id="home-achievement-value" class="home-stat-value">0/0項目</strong>
+          <span id="home-achievement-badge" class="home-stat-badge" hidden></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="home-menu-section" aria-label="機能メニュー">
+      <div class="home-menu-grid">
+        <a href="timer.html" class="card home-nav-card">
+          <span class="home-nav-icon" aria-hidden="true"><i class="fa-solid fa-stopwatch"></i></span>
+          <span class="home-nav-title">学習タイマー</span>
+        </a>
+
+        <a href="log-calendar.html" class="card home-nav-card">
+          <span class="home-nav-icon" aria-hidden="true"><i class="fa-regular fa-calendar-days"></i></span>
+          <span class="home-nav-title">学習カレンダー</span>
+        </a>
+
+        <a id="home-today-log-link" href="log-input.html" class="card home-nav-card">
+          <span class="home-nav-icon" aria-hidden="true"><i class="fa-solid fa-file-pen"></i></span>
+          <span class="home-nav-title">本日の学習記録</span>
+        </a>
+
+        <a href="menu.html" class="card home-nav-card">
+          <span class="home-nav-icon" aria-hidden="true"><i class="fa-solid fa-book-open"></i></span>
+          <span class="home-nav-title">学習メニュー管理</span>
+        </a>
+
+        <a href="word.html" class="card home-nav-card">
+          <span class="home-nav-icon" aria-hidden="true"><i class="fa-solid fa-pen"></i></span>
+          <span class="home-nav-title">単語メモ</span>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/common.js"></script>
+  <script src="js/index.js"></script>
+</body>
+
+</html>

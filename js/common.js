@@ -200,3 +200,26 @@ document.addEventListener("DOMContentLoaded", async () => {
   initHeaderMenu();
   initScrollTopButton();
 });
+
+(function () {
+  const todayLogLink = document.getElementById("navTodayLogLink");
+  if (!todayLogLink) return;
+
+  function getTodayJstStr() {
+    const formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Tokyo",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    });
+    return formatter.format(new Date());
+  }
+
+  todayLogLink.addEventListener("click", () => {
+    const todayStr = getTodayJstStr();
+    try {
+      sessionStorage.setItem("selected_log_date", todayStr);
+      localStorage.setItem("selected_log_date", todayStr);
+    } catch (e) {}
+  });
+})();

@@ -100,20 +100,6 @@
   color: #f59e0b;
 }
 
-/* 全項目達成：セルは赤ピンク系、文字はやわらかめの赤 */
-.calendar-day.is-complete {
-  background-color: #ffe4e6;
-  border-color: #fda4af;
-}
-
-.calendar-day.is-complete:hover {
-  background-color: #fecdd3;
-}
-
-.calendar-badge-sub.is-all-complete-text {
-  color: #be4b49;
-}
-
 .calendar-day-num {
   font-size: 0.95rem;
   font-weight: 600;
@@ -169,10 +155,6 @@
 .calendar-legend-swatch.is-important {
   background-color: #fef3c7;
   border: 1px solid #f59e0b;
-}
-
-.calendar-legend-swatch.is-all {
-  background-color: #e07a78;
 }
 
 @media (max-width: 640px) {

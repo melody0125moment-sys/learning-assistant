@@ -38,6 +38,63 @@ function saveAllNotes(data) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
+async function syncWordsToSheet(data) {
+  if (typeof GAS_URL === "undefined" || !GAS_URL || GAS_URL.includes("ここにGAS")) {
+    return;
+  }
+  const cleanData = {
+    en: Array.isArray(data && data.en) ? data.en : [],
+    ko: Array.isArray(data && data.ko) ? data.ko : [],
+  };
+  try {
+    await fetch(GAS_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "saveWords",
+        notes: cleanData,
+      }),
+    });
+  } catch (e) {}
+}
+
+async function pullWordsFromSheet() {
+  if (typeof GAS_URL === "undefined" || !GAS_URL || GAS_URL.includes("ここにGAS")) {
+    return;
+  }
+  try {
+    const res = await fetch(`${GAS_URL}?type=words`);
+    const json = await res.json();
+    if (!json || !json.ok || !json.notes) return;
+
+    const remoteEn = Array.isArray(json.notes.en) ? json.notes.en : [];
+    const remoteKo = Array.isArray(json.notes.ko) ? json.notes.ko : [];
+    const localData = loadAllNotes();
+
+    const mergeLang = (remoteList, localList) => {
+      const map = new Map();
+      remoteList.forEach((item) => {
+        if (item && item.id) map.set(String(item.id), item);
+      });
+      localList.forEach((item) => {
+        if (item && item.id) map.set(String(item.id), item);
+      });
+      return Array.from(map.values()).sort(
+        (a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0)
+      );
+    };
+
+    const mergedData = {
+      en: mergeLang(remoteEn, localData.en || []),
+      ko: mergeLang(remoteKo, localData.ko || []),
+    };
+
+    saveAllNotes(mergedData);
+    renderNotes();
+  } catch (e) {}
+}
+
 function resetFormState() {
   editingId = null;
   wordForm.reset();
@@ -70,6 +127,7 @@ function saveInlineEdit(id, values) {
   saveAllNotes(allNotes);
   editingId = null;
   renderNotes();
+  syncWordsToSheet(allNotes);
 }
 
 function setActiveTab(lang) {
@@ -86,13 +144,18 @@ function setActiveTab(lang) {
 }
 
 function updateToggleMoreButton(totalCount) {
-  if (totalCount <= PAGE_SIZE) {
+  if (totalCount <= PAGE_SIZE && visibleCount > 0) {
+    toggleMoreBtn.hidden = true;
+    return;
+  }
+
+  if (totalCount === 0) {
     toggleMoreBtn.hidden = true;
     return;
   }
 
   toggleMoreBtn.hidden = false;
-  if (visibleCount >= totalCount) {
+  if (visibleCount > PAGE_SIZE || visibleCount >= totalCount) {
     toggleMoreBtn.textContent = "閉じる";
   } else {
     toggleMoreBtn.textContent = "もっと見る";
@@ -286,6 +349,7 @@ function deleteNote(id) {
     resetFormState();
   }
   renderNotes();
+  syncWordsToSheet(allNotes);
 }
 
 tabButtons.forEach((btn) => {
@@ -306,11 +370,13 @@ cancelEditBtn.addEventListener("click", () => {
 toggleMoreBtn.addEventListener("click", () => {
   const allNotes = loadAllNotes();
   const totalCount = (allNotes[currentLang] || []).length;
-  if (visibleCount >= totalCount) {
-    visibleCount = PAGE_SIZE;
+
+  if (visibleCount > PAGE_SIZE || visibleCount >= totalCount) {
+    visibleCount = 0;
   } else {
     visibleCount = Math.min(totalCount, visibleCount + PAGE_SIZE);
   }
+
   renderNotes();
 });
 
@@ -353,6 +419,8 @@ wordForm.addEventListener("submit", (event) => {
   resetFormState();
   wordInput.focus();
   renderNotes();
+  syncWordsToSheet(allNotes);
 });
 
 renderNotes();
+pullWordsFromSheet();
