@@ -42,6 +42,9 @@ input[type="date"] {
   max-width: 100%;
   min-width: 0;
   display: block;
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 44px;
 }
 
 .time-unit {
