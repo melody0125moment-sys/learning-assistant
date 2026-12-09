@@ -12,12 +12,32 @@
   <div class="container">
     <div class="header-row">
       <h1>学習メニュー管理</h1>
+      <a href="category.html" class="btn-sub">カテゴリ管理</a>
     </div>
 
     <div class="card">
       <h2>学習メニュー追加</h2>
       <div class="add-grid add-grid-row">
         <div class="add-fields">
+          <div class="edit-sub-row">
+            <div class="edit-field">
+              <label for="menu-main-cat">メインカテゴリ</label>
+              <div class="cat-select-row">
+                <select id="menu-main-cat">
+                  <option value="">選択してください</option>
+                </select>
+              </div>
+            </div>
+            <div class="edit-field">
+              <label for="menu-sub-cat">サブカテゴリ</label>
+              <div class="cat-select-row">
+                <select id="menu-main-cat">
+                  <option value="">選択してください</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
           <div class="edit-field">
             <label for="menu-name">メニュー名</label>
             <input id="menu-name" type="text" />

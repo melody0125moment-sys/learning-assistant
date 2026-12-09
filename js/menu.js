@@ -1,6 +1,8 @@
 let menus = loadLocalMenus();
 let formImportant = false;
 
+const mainCatEl = document.getElementById("menu-main-cat");
+const subCatEl = document.getElementById("menu-sub-cat");
 const nameEl = document.getElementById("menu-name");
 const targetEl = document.getElementById("menu-target");
 const unitEl = document.getElementById("menu-unit");
@@ -9,6 +11,105 @@ const addBtn = document.getElementById("add-btn");
 const listEl = document.getElementById("menu-list");
 const syncStatusEl = document.getElementById("sync-status");
 const detailEl = document.getElementById("menu-detail");
+
+const CATEGORY_MAP_STORAGE_KEY = "study_log_category_map_v1";
+
+function loadCategoryMap() {
+  const map = {};
+
+  const ensureMain = (mainName) => {
+    const key = String(mainName || "").trim();
+    if (!key) return null;
+    if (!Array.isArray(map[key])) {
+      map[key] = [];
+    }
+    return map[key];
+  };
+
+  try {
+    const raw = localStorage.getItem(CATEGORY_MAP_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        Object.entries(parsed).forEach(([mainName, subs]) => {
+          const list = ensureMain(mainName);
+          if (list && Array.isArray(subs)) {
+            subs.forEach((subName) => {
+              const s = String(subName || "").trim();
+              if (s && !list.includes(s)) list.push(s);
+            });
+          }
+        });
+      }
+    }
+  } catch (e) {}
+
+  menus.forEach((m) => {
+    const mainName = String(m.mainCategory || "").trim();
+    const subName = String(m.subCategory || "").trim();
+    if (mainName) {
+      const list = ensureMain(mainName);
+      if (list && subName && !list.includes(subName)) {
+        list.push(subName);
+      }
+    }
+  });
+
+  return map;
+}
+
+function getSubOptionsForMain(categoryMap, mainName) {
+  const key = String(mainName || "").trim();
+  if (key && Array.isArray(categoryMap[key])) {
+    return categoryMap[key];
+  }
+  const allSubs = new Set();
+  Object.values(categoryMap).forEach((subs) => {
+    if (Array.isArray(subs)) {
+      subs.forEach((s) => s && allSubs.add(String(s)));
+    }
+  });
+  return Array.from(allSubs);
+}
+
+function fillCategorySelect(selectEl, options, selectedValue = "") {
+  if (!selectEl) return;
+  const currentVal = selectedValue || selectEl.value;
+  selectEl.innerHTML = "";
+
+  const emptyOpt = document.createElement("option");
+  emptyOpt.value = "";
+  emptyOpt.textContent = "選択してください";
+  selectEl.appendChild(emptyOpt);
+
+  options.forEach((optVal) => {
+    const opt = document.createElement("option");
+    opt.value = optVal;
+    opt.textContent = optVal;
+    if (optVal === currentVal) {
+      opt.selected = true;
+    }
+    selectEl.appendChild(opt);
+  });
+}
+
+function refreshCategorySelects(selectedMain = "", selectedSub = "") {
+  const categoryMap = loadCategoryMap();
+  const mainOptions = Object.keys(categoryMap);
+  fillCategorySelect(mainCatEl, mainOptions, selectedMain);
+
+  const activeMain = mainCatEl ? mainCatEl.value : selectedMain;
+  const subOptions = getSubOptionsForMain(categoryMap, activeMain);
+  fillCategorySelect(subCatEl, subOptions, selectedSub);
+}
+
+if (mainCatEl) {
+  mainCatEl.addEventListener("change", () => {
+    const categoryMap = loadCategoryMap();
+    const subOptions = getSubOptionsForMain(categoryMap, mainCatEl.value);
+    fillCategorySelect(subCatEl, subOptions, "");
+  });
+}
 
 function setSyncStatus(msg) {
   syncStatusEl.textContent = msg;
@@ -218,6 +319,24 @@ function render() {
       const editWrap = document.createElement("div");
       editWrap.className = "edit-inline-grid";
 
+      const categoryMap = loadCategoryMap();
+
+      const mainCatInput = document.createElement("select");
+      mainCatInput.id = `edit-main-cat-${idx}`;
+      fillCategorySelect(mainCatInput, Object.keys(categoryMap), item.mainCategory || "");
+
+      const subCatInput = document.createElement("select");
+      subCatInput.id = `edit-sub-cat-${idx}`;
+      fillCategorySelect(
+        subCatInput,
+        getSubOptionsForMain(categoryMap, item.mainCategory || ""),
+        item.subCategory || ""
+      );
+
+      mainCatInput.addEventListener("change", () => {
+        fillCategorySelect(subCatInput, getSubOptionsForMain(categoryMap, mainCatInput.value), "");
+      });
+
       const nameInput = document.createElement("input");
       nameInput.type = "text";
       nameInput.id = `edit-name-${idx}`;
@@ -254,6 +373,8 @@ function render() {
       detailInput.value = item.detail || "";
 
       const commitEdit = () => {
+        const nextMainCat = mainCatInput.value.trim();
+        const nextSubCat = subCatInput.value.trim();
         const nextLabel = nameInput.value.trim();
         const nextUnit = unitInput.value.trim();
         const nextTarget = Math.max(1, Number(targetInput.value || 1));
@@ -262,6 +383,8 @@ function render() {
 
         menus[idx] = {
           id: item.id,
+          mainCategory: nextMainCat,
+          subCategory: nextSubCat,
           label: nextLabel,
           unit: nextUnit,
           targetQty: nextTarget,
@@ -278,12 +401,18 @@ function render() {
         });
       });
 
+      const catRow = document.createElement("div");
+      catRow.className = "edit-sub-row";
+      catRow.appendChild(makeField("メインカテゴリ", mainCatInput));
+      catRow.appendChild(makeField("サブカテゴリ", subCatInput));
+
       const subRow = document.createElement("div");
       subRow.className = "edit-sub-row";
       subRow.appendChild(makeField("達成基準", targetInput));
       subRow.appendChild(makeField("単位", unitInput));
       subRow.appendChild(makeField("", editImpBtn));
 
+      editWrap.appendChild(catRow);
       editWrap.appendChild(makeField("メニュー名", nameInput));
       editWrap.appendChild(subRow);
       editWrap.appendChild(makeField("詳細（任意）", detailInput));
@@ -307,6 +436,14 @@ function render() {
       actions.appendChild(saveEditBtn);
       actions.appendChild(cancelEditBtn);
     } else {
+      const catText = [item.mainCategory, item.subCategory].filter(Boolean).join(" / ");
+      if (catText) {
+        const catEl = document.createElement("div");
+        catEl.className = "menu-category";
+        catEl.textContent = catText;
+        info.appendChild(catEl);
+      }
+
       const title = document.createElement("div");
       title.className = "menu-title";
       title.textContent = item.label;
@@ -366,6 +503,8 @@ function render() {
 }
 
 addBtn.addEventListener("click", () => {
+  const mainCategory = mainCatEl ? mainCatEl.value.trim() : "";
+  const subCategory = subCatEl ? subCatEl.value.trim() : "";
   const label = nameEl.value.trim();
   const unit = unitEl.value.trim();
   const targetQty = Math.max(1, Number(targetEl.value || 1));
@@ -374,6 +513,8 @@ addBtn.addEventListener("click", () => {
 
   menus.push({
     id: "menu_" + Date.now(),
+    mainCategory: mainCategory,
+    subCategory: subCategory,
     label: label,
     unit: unit,
     targetQty: targetQty,
@@ -382,6 +523,8 @@ addBtn.addEventListener("click", () => {
   });
 
   persistMenus(menus, setSyncStatus);
+  if (mainCatEl) mainCatEl.value = "";
+  if (subCatEl) subCatEl.value = "";
   nameEl.value = "";
   targetEl.value = "1";
   unitEl.value = "";
@@ -393,6 +536,7 @@ addBtn.addEventListener("click", () => {
 
 async function initMenus() {
   updateFormImpButton();
+  refreshCategorySelects();
   render();
 
   const sheetMenus = await fetchMenusFromSheet();
@@ -401,6 +545,7 @@ async function initMenus() {
     try {
       localStorage.setItem(STORAGE_MENUS_KEY, JSON.stringify(menus));
     } catch (e) { }
+    refreshCategorySelects();
     render();
   }
 }

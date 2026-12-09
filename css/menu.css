@@ -1,3 +1,29 @@
+.header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.header-row a.btn-sub {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 14px;
+  border: 1px solid #d5dcd7;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.header-row a.btn-sub:hover {
+  background: #eef2ef;
+}
+
 .add-grid.add-grid-row {
   display: flex;
   align-items: center;
@@ -22,9 +48,34 @@
 
 .add-grid input[type="text"],
 .add-grid input[type="number"],
+.add-grid select,
 .add-grid .edit-detail-input {
   width: 100%;
   box-sizing: border-box;
+}
+
+.add-fields .edit-sub-row:has(.cat-select-row),
+.menu-row.is-editing .edit-sub-row:has(.cat-select-row) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cat-select-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.cat-select-row select {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid #d5dcd7;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--text);
+  font-size: 13px;
 }
 
 .add-grid .important-toggle-form {
@@ -112,6 +163,13 @@
   color: var(--muted);
 }
 
+.menu-category {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+
 .menu-title {
   font-size: 15px;
   font-weight: 700;
@@ -160,11 +218,14 @@
 
 .edit-sub-row {
   display: grid;
-  grid-template-columns: 90px 1fr auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   align-items: end;
 }
 
+.edit-sub-row.cat-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .menu-row.is-editing .edit-name-input,
 .menu-row.is-editing .edit-target-input,
 .menu-row.is-editing .edit-unit-input {
@@ -192,7 +253,8 @@
   color: var(--text);
 }
 
-.edit-inline-grid input {
+.edit-inline-grid input,
+.edit-inline-grid select {
   padding: 5px 8px;
   font-size: 13px;
   border: 1px solid #cbd4ce;
