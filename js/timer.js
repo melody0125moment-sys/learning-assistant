@@ -222,9 +222,8 @@ function formatElapsedDisplay(elapsedMs) {
 
 function calcSessionMinutes(elapsedMs) {
   const safeMs = Math.max(0, Number(elapsedMs) || 0);
-  if (safeMs <= 0) return 0;
-  // 1秒以上計測された場合は最低1分として記録する（1分未満でも0分固定にならないようにする）
-  return Math.max(1, Math.round(safeMs / 60000));
+  // 1分（60,000ms）経過するごとに1分換算
+  return Math.floor(safeMs / 60000);
 }
 
 function renderHistory(dateStr) {
