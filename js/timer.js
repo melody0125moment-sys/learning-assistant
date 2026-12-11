@@ -168,6 +168,29 @@ function loadRunningStart(dateStr) {
   }
 }
 
+function findActiveRunningSession(currentDateStr = getJstDateStr()) {
+  const todayStart = loadRunningStart(currentDateStr);
+  if (todayStart) {
+    return { dateStr: currentDateStr, startMs: todayStart };
+  }
+
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith("study_timer_running_")) {
+        const raw = localStorage.getItem(key);
+        const ts = Number(raw);
+        if (Number.isFinite(ts) && ts > 0) {
+          const dateStr = key.replace("study_timer_running_", "");
+          return { dateStr, startMs: ts };
+        }
+      }
+    }
+  } catch (e) {}
+
+  return null;
+}
+
 function saveRunningStart(dateStr, startMs) {
   if (!dateStr) return;
   try {
@@ -184,6 +207,24 @@ function formatHoursMinutes(totalMinutes) {
   const h = Math.floor(safeMin / 60);
   const m = safeMin % 60;
   return `${h}時間${m}分`;
+}
+
+function formatElapsedDisplay(elapsedMs) {
+  const safeMs = Math.max(0, Number(elapsedMs) || 0);
+  const totalSec = Math.floor(safeMs / 1000);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  if (mins === 0) {
+    return `0時間0分（${secs}秒）`;
+  }
+  return `${formatHoursMinutes(mins)}（${secs}秒）`;
+}
+
+function calcSessionMinutes(elapsedMs) {
+  const safeMs = Math.max(0, Number(elapsedMs) || 0);
+  if (safeMs <= 0) return 0;
+  // 1秒以上計測された場合は最低1分として記録する（1分未満でも0分固定にならないようにする）
+  return Math.max(1, Math.round(safeMs / 60000));
 }
 
 function renderHistory(dateStr) {
@@ -210,7 +251,7 @@ function renderHistory(dateStr) {
 
     const infoDiv = document.createElement("div");
 
-   const rangeSpan = document.createElement("span");
+    const rangeSpan = document.createElement("span");
     rangeSpan.className = "history-range";
     rangeSpan.textContent = formatSessionRange(session.startMs, session.endMs);
 
@@ -262,17 +303,17 @@ function renderTimerUI() {
   }
 
   const totalMins = loadTotalMinutes(dateStr);
-  const runningStart = loadRunningStart(dateStr);
-  const isRunning = Boolean(runningStart);
+  const activeRunning = findActiveRunningSession(dateStr);
+  const isRunning = Boolean(activeRunning);
 
   timerTotalEl.textContent = `本日の計測合計：${formatHoursMinutes(totalMins)}`;
 
   if (isRunning) {
-    const currentElapsedMins = Math.max(0, Math.round((Date.now() - runningStart) / 60000));
+    const currentElapsedMs = Math.max(0, Date.now() - activeRunning.startMs);
     toggleBtn.textContent = "終了";
     toggleBtn.classList.remove("is-start");
     toggleBtn.classList.add("is-stop");
-    timerStatusEl.textContent = `現在の計測時間：${formatHoursMinutes(currentElapsedMins)}`;
+    timerStatusEl.textContent = `現在の計測時間：${formatElapsedDisplay(currentElapsedMs)}`;
   } else {
     toggleBtn.textContent = "開始";
     toggleBtn.classList.remove("is-stop");
@@ -286,28 +327,29 @@ function renderTimerUI() {
 toggleBtn.addEventListener("click", () => {
   hasTimerUserMutated = true;
   const dateStr = getJstDateStr();
-  const runningStart = loadRunningStart(dateStr);
+  const activeRunning = findActiveRunningSession(dateStr);
 
-  if (!runningStart) {
+  if (!activeRunning) {
     saveRunningStart(dateStr, Date.now());
     renderTimerUI();
   } else {
     const endMs = Date.now();
-    const elapsedMs = Math.max(0, endMs - runningStart);
-    const elapsedMins = Math.round(elapsedMs / 60000);
+    const elapsedMs = Math.max(0, endMs - activeRunning.startMs);
+    const elapsedMins = calcSessionMinutes(elapsedMs);
+    const targetDateStr = activeRunning.dateStr || dateStr;
 
-    const sessions = loadSessions(dateStr);
+    const sessions = loadSessions(targetDateStr);
     sessions.push({
-      id: `${runningStart}_${endMs}_${Math.random().toString(36).slice(2, 7)}`,
-      startMs: runningStart,
+      id: `${activeRunning.startMs}_${endMs}_${Math.random().toString(36).slice(2, 7)}`,
+      startMs: activeRunning.startMs,
       endMs: endMs,
       minutes: elapsedMins
     });
-    saveSessions(dateStr, sessions);
-    recalcAndSaveTotalMinutes(dateStr, sessions);
-    saveRunningStart(dateStr, null);
+    saveSessions(targetDateStr, sessions);
+    recalcAndSaveTotalMinutes(targetDateStr, sessions);
+    saveRunningStart(targetDateStr, null);
     renderTimerUI();
-    syncTimerToSheet(dateStr, sessions);
+    syncTimerToSheet(targetDateStr, sessions);
   }
 });
 
@@ -370,6 +412,7 @@ function reset30mTimerState() {
     btn30mCancel.hidden = true;
   }
 }
+
 function ensureAudioContext() {
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextClass) return null;
@@ -451,9 +494,9 @@ if (btn30mTimer) {
     ensureAudioContext();
     stopAlarmLoop();
 
-    const toggleBtn = document.getElementById("timer-toggle-btn");
-    if (toggleBtn && toggleBtn.classList.contains("is-start")) {
-      toggleBtn.click();
+    const toggleBtnEl = document.getElementById("timer-toggle-btn");
+    if (toggleBtnEl && toggleBtnEl.classList.contains("is-start")) {
+      toggleBtnEl.click();
     }
 
     const now = Date.now();
@@ -492,5 +535,6 @@ if (btnAlarmStop) {
 }
 
 setInterval(() => {
+  renderTimerUI();
   update30mTimerState();
 }, 1000);
