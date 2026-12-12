@@ -12,6 +12,11 @@ const yearSelectEl = document.getElementById("status-year-select");
 const monthSelectEl = document.getElementById("status-month-select");
 const menuStatusListEl = document.getElementById("menu-status-list");
 
+const chartYearLabelEl = document.getElementById("chart-year-label");
+const studyTimeChartEl = document.getElementById("study-time-chart");
+const chartMenuSelectEl = document.getElementById("chart-menu-select");
+const menuQtyChartEl = document.getElementById("menu-qty-chart");
+
 let weekDetailOpen = false;
 let monthDetailOpen = false;
 let latestRenderedEntries = [];
@@ -93,6 +98,14 @@ function toYmStr(dateObj) {
   const y = dateObj.getFullYear();
   const m = String(dateObj.getMonth() + 1).padStart(2, "0");
   return `${y}-${m}`;
+}
+
+function getYearMonthStrings(year) {
+  const list = [];
+  for (let m = 1; m <= 12; m++) {
+    list.push(`${year}-${String(m).padStart(2, "0")}`);
+  }
+  return list;
 }
 
 function normalizeEntryFromStateOrRecord(dateStr, rawMinutes, stateObj) {
@@ -266,6 +279,180 @@ function getSelectedYearMonth() {
     monthIndex: safeM - 1,
     ym: `${safeY}-${String(safeM).padStart(2, "0")}`
   };
+}
+
+function escapeSvgText(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function buildMonthlyStudyMinutes(allEntries, year) {
+  const monthlyMins = Array(12).fill(0);
+  allEntries.forEach((entry) => {
+    const d = parseDateStrLocal(entry.date);
+    if (!d || d.getFullYear() !== year) return;
+    monthlyMins[d.getMonth()] += Number(entry.minutes || 0);
+  });
+  return monthlyMins;
+}
+
+function collectChartMenuOptions(allEntries, masterMenus, year) {
+  const map = new Map();
+  masterMenus.forEach((m) => {
+    if (m && m.id) {
+      map.set(String(m.id), {
+        id: String(m.id),
+        label: m.label || String(m.id),
+        unit: m.unit || ""
+      });
+    }
+  });
+
+  allEntries.forEach((entry) => {
+    const d = parseDateStrLocal(entry.date);
+    if (!d || d.getFullYear() !== year) return;
+    const eMenus = Array.isArray(entry.menus) && entry.menus.length > 0 ? entry.menus : masterMenus;
+    eMenus.forEach((m) => {
+      if (!m || !m.id) return;
+      const id = String(m.id);
+      if (!map.has(id)) {
+        map.set(id, {
+          id,
+          label: m.label || id,
+          unit: m.unit || ""
+        });
+      }
+    });
+  });
+
+  return Array.from(map.values());
+}
+
+function buildMonthlyMenuQty(allEntries, masterMenus, year, menuId) {
+  const monthlyQty = Array(12).fill(0);
+  if (!menuId) return monthlyQty;
+
+  allEntries.forEach((entry) => {
+    const d = parseDateStrLocal(entry.date);
+    if (!d || d.getFullYear() !== year) return;
+    const eMenus = Array.isArray(entry.menus) && entry.menus.length > 0 ? entry.menus : masterMenus;
+    const hasMenu = eMenus.some((m) => m && String(m.id) === String(menuId));
+    if (!hasMenu) return;
+
+    const qty = Number((entry.counts && entry.counts[menuId]) || 0);
+    if (qty > 0) {
+      monthlyQty[d.getMonth()] += qty;
+    }
+  });
+
+  return monthlyQty;
+}
+
+function renderSvgBarChart(containerEl, values, formatValueText, accentColor = "#4f775d") {
+  if (!containerEl) return;
+
+  const width = 600;
+  const height = 210;
+  const padLeft = 10;
+  const padRight = 10;
+  const padTop = 24;
+  const padBottom = 28;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+
+  const maxVal = Math.max(1, ...values.map((v) => Number(v || 0)));
+  const colW = plotW / 12;
+  const barW = Math.max(12, colW * 0.56);
+
+  const barsSvg = values
+    .map((rawVal, idx) => {
+      const val = Number(rawVal || 0);
+      const ratio = val / maxVal;
+      const barH = val > 0 ? Math.max(4, ratio * plotH) : 0;
+      const x = padLeft + idx * colW + (colW - barW) / 2;
+      const y = padTop + (plotH - barH);
+      const labelY = Math.max(12, y - 5);
+      const valText = val > 0 ? formatValueText(val) : "";
+      const monthLabel = `${idx + 1}月`;
+
+      return `
+        <g>
+          <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="4" fill="${accentColor}" opacity="${val > 0 ? "0.9" : "0.15"}"></rect>
+          ${
+            valText
+              ? `<text x="${(x + barW / 2).toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" font-size="10" fill="#333">${escapeSvgText(valText)}</text>`
+              : ""
+          }
+          <text x="${(x + barW / 2).toFixed(1)}" y="${(height - 8).toFixed(1)}" text-anchor="middle" font-size="11" fill="#555">${monthLabel}</text>
+        </g>
+      `;
+    })
+    .join("");
+
+  const baseLineY = padTop + plotH;
+  containerEl.innerHTML = `
+    <svg viewBox="0 0 ${width} ${height}" width="100%" height="auto" role="img" style="display:block;max-width:100%;">
+      <line x1="${padLeft}" y1="${baseLineY}" x2="${width - padRight}" y2="${baseLineY}" stroke="#d8dde2" stroke-width="1" />
+      ${barsSvg}
+    </svg>
+  `;
+}
+
+function syncMenuChartSelect(options) {
+  if (!chartMenuSelectEl) return;
+  const prevVal = chartMenuSelectEl.value;
+  chartMenuSelectEl.innerHTML = "";
+
+  options.forEach((optItem) => {
+    const opt = document.createElement("option");
+    opt.value = optItem.id;
+    opt.textContent = optItem.unit ? `${optItem.label}（${optItem.unit}）` : optItem.label;
+    chartMenuSelectEl.appendChild(opt);
+  });
+
+  if (options.some((o) => o.id === prevVal)) {
+    chartMenuSelectEl.value = prevVal;
+  } else if (options.length > 0) {
+    chartMenuSelectEl.value = options[0].id;
+  }
+}
+
+function renderYearlyCharts(allEntries, masterMenus, year) {
+  if (chartYearLabelEl) {
+    chartYearLabelEl.textContent = `${year}年`;
+  }
+
+  const monthlyMins = buildMonthlyStudyMinutes(allEntries, year);
+  renderSvgBarChart(
+    studyTimeChartEl,
+    monthlyMins,
+    (mins) => {
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      if (h > 0 && m > 0) return `${h}h${m}m`;
+      if (h > 0) return `${h}h`;
+      return `${m}m`;
+    },
+    "#4f775d"
+  );
+
+  const menuOptions = collectChartMenuOptions(allEntries, masterMenus, year);
+  syncMenuChartSelect(menuOptions);
+
+  const selectedMenuId = chartMenuSelectEl ? chartMenuSelectEl.value : "";
+  const selectedMenu = menuOptions.find((o) => o.id === selectedMenuId);
+  const unit = selectedMenu ? selectedMenu.unit : "";
+  const monthlyQty = buildMonthlyMenuQty(allEntries, masterMenus, year, selectedMenuId);
+
+  renderSvgBarChart(
+    menuQtyChartEl,
+    monthlyQty,
+    (qty) => `${qty}${unit}`,
+    "#4f775d"
+  );
 }
 
 function appendImplementedMenus(panelEl, entries, masterMenus) {
@@ -501,6 +688,8 @@ function renderStatus(allEntries, masterMenus) {
   renderDetailPanels(allEntries, masterMenus, todayInfo, weekRange);
 
   const selectedYm = getSelectedYearMonth();
+  renderYearlyCharts(allEntries, masterMenus, selectedYm.year);
+
   const filteredEntries = allEntries.filter((entry) =>
     isDateInCurrentMonth(entry.date, selectedYm.year, selectedYm.monthIndex)
   );
@@ -603,6 +792,7 @@ async function initStatusPage() {
       currentYm,
       prevMonthInfo.ym,
       selectedYm.ym,
+      ...getYearMonthStrings(selectedYm.year),
       toYmStr(weekRange.start),
       toYmStr(weekRange.end),
       toYmStr(prevWeekRange.start),
@@ -631,6 +821,14 @@ async function initStatusPage() {
   });
 
   renderStatus(mergeEntriesByDate(localEntries, combinedSheetRecords), latestMenus);
+}
+
+if (chartMenuSelectEl && !chartMenuSelectEl.dataset.boundChartMenu) {
+  chartMenuSelectEl.dataset.boundChartMenu = "1";
+  chartMenuSelectEl.addEventListener("change", () => {
+    const { year } = getSelectedYearMonth();
+    renderYearlyCharts(latestRenderedEntries, latestRenderedMenus, year);
+  });
 }
 
 if (weekDetailBtn) {
