@@ -86,6 +86,15 @@ function parseDateStrLocal(dateStr) {
   return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
 }
 
+const WEEKDAY_LABELS_JA = ["日", "月", "火", "水", "木", "金", "土"];
+
+function formatDateWithWeekday(dateStr) {
+  const d = parseDateStrLocal(dateStr);
+  if (!d) return String(dateStr || "");
+  const weekday = WEEKDAY_LABELS_JA[d.getDay()] || "";
+  return `${dateStr}（${weekday}）`;
+}
+
 function isDateInRange(dateStr, startObj, endObj) {
   const d = parseDateStrLocal(dateStr);
   if (!d) return false;
@@ -738,7 +747,7 @@ function buildWeekDetailContent(panelEl, weekEntries, masterMenus, prevWeekSumma
       li.className = "detail-mini-item";
 
       const dSpan = document.createElement("span");
-      dSpan.textContent = entry.date;
+      dSpan.textContent = formatDateWithWeekday(entry.date);
 
       const tSpan = document.createElement("span");
       tSpan.textContent = formatMinutesToLabel(entry.minutes);
