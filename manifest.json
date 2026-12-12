@@ -1,0 +1,13 @@
+{
+  "name": "学習トラッカー",
+  "short_name": "学習トラッカー",
+  "start_url": "./",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "study.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
