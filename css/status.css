@@ -144,6 +144,80 @@
   margin: 0;
 }
 
+#yearly-chart-section .section-head {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+#yearly-chart-section .section-head h2 {
+  white-space: nowrap;
+}
+
+.chart-year-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.chart-block {
+  margin-top: 14px;
+}
+
+.chart-sub-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.chart-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.chart-menu-head .chart-sub-title {
+  margin-bottom: 0;
+}
+
+.chart-canvas-wrap {
+  width: 100%;
+}
+
+.chart-canvas-wrap svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+}
+
+select.compact-select {
+  width: auto;
+  max-width: 100%;
+  height: 32px;
+  padding: 4px 24px 4px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  border-radius: 8px;
+}
+
+select.chart-year-select {
+  min-width: 72px;
+}
+
+select.chart-menu-select {
+  width: 100%;
+  max-width: 340px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
 .ym-picker {
   display: inline-flex;
   align-items: center;
@@ -218,18 +292,34 @@
     gap: 8px;
   }
 
+  #yearly-chart-section .section-head {
+    flex-direction: row;
+    align-items: center;
+  }
+
   .section-head h2 {
     white-space: nowrap;
   }
 
-  .ym-picker {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 4px;
-  margin-bottom: 12px;
-  flex-wrap: wrap;
+/* メニュー別推移のプルダウン文字サイズを確実に調整する例 */
+#chart-menu-select {
+  font-size: 13px !important;
 }
+
+  select.chart-menu-select {
+    width: 100%;
+    max-width: 100%;
+    font-size: 12px;
+  }
+
+  .ym-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
 
   .ym-picker select {
     min-width: 0;

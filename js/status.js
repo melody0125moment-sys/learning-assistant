@@ -21,6 +21,10 @@ let weekDetailOpen = false;
 let monthDetailOpen = false;
 let latestRenderedEntries = [];
 let latestRenderedMenus = [];
+let hasUserSelectedYear = false;
+let chartYearSelectEl = null;
+let chartYearWrapEl = null;
+let chartYearUnitEl = null;
 
 function formatMinutesToLabel(totalMins) {
   const safe = Math.max(0, Math.floor(Number(totalMins) || 0));
@@ -217,28 +221,134 @@ function loadMasterMenusForStatus() {
 
 let statusLoadSeq = 0;
 
-function initYearMonthSelects() {
+// 記録データが存在する年＋現在年を集める
+function collectAvailableYears(entries = []) {
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const yearSet = new Set([currentYear]);
+
+  entries.forEach((entry) => {
+    const d = parseDateStrLocal(entry && entry.date);
+    if (!d) return;
+    const hasMins = Number(entry.minutes || 0) > 0;
+    const hasCount =
+      entry.counts &&
+      typeof entry.counts === "object" &&
+      Object.values(entry.counts).some((v) => Number(v || 0) > 0);
+    if (hasMins || hasCount) {
+      yearSet.add(d.getFullYear());
+    }
+  });
+
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith("study_log_cache_")) continue;
+      const dateStr = key.replace("study_log_cache_", "");
+      const d = parseDateStrLocal(dateStr);
+      if (d) yearSet.add(d.getFullYear());
+    }
+  } catch (e) {}
+
+  return Array.from(yearSet).sort((a, b) => b - a);
+}
+
+// 「年間推移グラフ [2026 v] 年」の形にして、選択肢は数字だけにする
+function ensureAndSyncChartYearSelect(availableYears, selectedYear) {
+  if (!chartYearLabelEl && !chartYearSelectEl) return null;
+
+  if (!chartYearSelectEl) {
+    chartYearSelectEl = document.getElementById("chart-year-select");
+  }
+
+  if (!chartYearSelectEl && chartYearLabelEl) {
+    const wrap = document.createElement("div");
+    wrap.className = "chart-year-picker";
+
+    const sel = document.createElement("select");
+    sel.id = "chart-year-select";
+    sel.className = "compact-select chart-year-select";
+    sel.setAttribute("aria-label", "グラフを表示する年");
+
+    const unitSpan = document.createElement("span");
+    unitSpan.className = "ym-unit chart-year-unit";
+    unitSpan.textContent = "年";
+
+    wrap.appendChild(sel);
+    wrap.appendChild(unitSpan);
+    chartYearLabelEl.replaceWith(wrap);
+
+    chartYearWrapEl = wrap;
+    chartYearSelectEl = sel;
+    chartYearUnitEl = unitSpan;
+
+    sel.addEventListener("change", () => {
+      hasUserSelectedYear = true;
+      const nextYear = Number(sel.value) || selectedYear;
+      if (yearSelectEl) {
+        const currentYear = new Date().getFullYear();
+        const currentMonth = new Date().getMonth() + 1;
+        const maxM = nextYear === currentYear ? currentMonth : 12;
+        const mVal = Number(monthSelectEl && monthSelectEl.value) || 1;
+        if (monthSelectEl) {
+          monthSelectEl.innerHTML = "";
+          for (let m = 1; m <= maxM; m++) {
+            const opt = document.createElement("option");
+            opt.value = String(m);
+            opt.textContent = String(m);
+            monthSelectEl.appendChild(opt);
+          }
+          monthSelectEl.value = String(Math.min(mVal, maxM));
+        }
+        yearSelectEl.value = String(nextYear);
+      }
+      renderYearlyCharts(latestRenderedEntries, latestRenderedMenus, nextYear);
+      renderMenuSummarySection(latestRenderedEntries, latestRenderedMenus);
+    });
+  }
+
+  const prevVal = Number(chartYearSelectEl.value);
+  chartYearSelectEl.innerHTML = "";
+  availableYears.forEach((y) => {
+    const opt = document.createElement("option");
+    opt.value = String(y);
+    opt.textContent = String(y);
+    chartYearSelectEl.appendChild(opt);
+  });
+
+  const targetVal =
+    hasUserSelectedYear && availableYears.includes(prevVal)
+      ? prevVal
+      : availableYears.includes(selectedYear)
+      ? selectedYear
+      : availableYears[0];
+
+  chartYearSelectEl.value = String(targetVal);
+  return targetVal;
+}
+
+function initYearMonthSelects(entries = []) {
   if (!yearSelectEl || !monthSelectEl) return;
 
   const now = new Date();
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth() + 1;
-  const startYear = 2025;
-  const endYear = Math.max(startYear, currentYear);
 
-  const prevYear = Number(yearSelectEl.value) || currentYear;
+  const availableYears = collectAvailableYears(entries);
+  const latestYear = availableYears[0] || currentYear;
+
+  const prevYear = hasUserSelectedYear ? Number(yearSelectEl.value) : latestYear;
   const prevMonth = Number(monthSelectEl.value) || currentMonth;
 
   yearSelectEl.innerHTML = "";
-  for (let y = startYear; y <= endYear; y++) {
+  availableYears.forEach((y) => {
     const opt = document.createElement("option");
     opt.value = String(y);
     opt.textContent = String(y);
     yearSelectEl.appendChild(opt);
-  }
+  });
 
-  const targetYear =
-    prevYear >= startYear && prevYear <= endYear ? prevYear : currentYear;
+  const targetYear = availableYears.includes(prevYear) ? prevYear : latestYear;
   yearSelectEl.value = String(targetYear);
 
   const rebuildMonthOptions = (selectedYear, preferredMonth) => {
@@ -258,13 +368,18 @@ function initYearMonthSelects() {
   };
 
   rebuildMonthOptions(targetYear, prevMonth);
+  ensureAndSyncChartYearSelect(availableYears, targetYear);
 
   if (!yearSelectEl.dataset.boundYm) {
     yearSelectEl.dataset.boundYm = "1";
     yearSelectEl.addEventListener("change", () => {
-      const yVal = Number(yearSelectEl.value) || currentYear;
+      hasUserSelectedYear = true;
+      const yVal = Number(yearSelectEl.value) || latestYear;
       const mVal = Number(monthSelectEl.value) || 1;
       rebuildMonthOptions(yVal, mVal);
+      if (chartYearSelectEl) {
+        chartYearSelectEl.value = String(yVal);
+      }
       initStatusPage();
     });
 
@@ -276,9 +391,14 @@ function initYearMonthSelects() {
 
 function getSelectedYearMonth() {
   const todayInfo = getTodayParts();
-  const y = yearSelectEl ? Number(yearSelectEl.value) : todayInfo.y;
+  const rawYear =
+    chartYearSelectEl && hasUserSelectedYear
+      ? Number(chartYearSelectEl.value)
+      : yearSelectEl
+      ? Number(yearSelectEl.value)
+      : todayInfo.y;
   const m = monthSelectEl ? Number(monthSelectEl.value) : todayInfo.dateObj.getMonth() + 1;
-  const safeY = Number.isFinite(y) && y >= 2025 ? y : todayInfo.y;
+  const safeY = Number.isFinite(rawYear) && rawYear >= 2000 ? rawYear : todayInfo.y;
   const safeM = Number.isFinite(m) && m >= 1 && m <= 12 ? m : todayInfo.dateObj.getMonth() + 1;
   return {
     year: safeY,
@@ -396,26 +516,26 @@ function renderSvgBarChart(containerEl, values, formatValueText, accentColor = "
   if (!containerEl) return;
 
   const width = 600;
-  const height = 210;
-  const padLeft = 10;
-  const padRight = 10;
-  const padTop = 24;
-  const padBottom = 28;
+  const height = 240;
+  const padLeft = 8;
+  const padRight = 8;
+  const padTop = 32;
+  const padBottom = 36;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
 
   const maxVal = Math.max(1, ...values.map((v) => Number(v || 0)));
   const colW = plotW / 12;
-  const barW = Math.max(12, colW * 0.56);
+  const barW = Math.max(14, colW * 0.56);
 
   const barsSvg = values
     .map((rawVal, idx) => {
       const val = Number(rawVal || 0);
       const ratio = val / maxVal;
-      const barH = val > 0 ? Math.max(4, ratio * plotH) : 0;
+      const barH = val > 0 ? Math.max(5, ratio * plotH) : 0;
       const x = padLeft + idx * colW + (colW - barW) / 2;
       const y = padTop + (plotH - barH);
-      const labelY = Math.max(12, y - 5);
+      const labelY = Math.max(16, y - 7);
       const valText = val > 0 ? formatValueText(val) : "";
       const monthLabel = `${idx + 1}月`;
 
@@ -424,10 +544,10 @@ function renderSvgBarChart(containerEl, values, formatValueText, accentColor = "
           <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="4" fill="${accentColor}" opacity="${val > 0 ? "0.9" : "0.15"}"></rect>
           ${
             valText
-              ? `<text x="${(x + barW / 2).toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" font-size="10" fill="#333">${escapeSvgText(valText)}</text>`
+              ? `<text x="${(x + barW / 2).toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" font-size="14" font-weight="700" fill="#333">${escapeSvgText(valText)}</text>`
               : ""
           }
-          <text x="${(x + barW / 2).toFixed(1)}" y="${(height - 8).toFixed(1)}" text-anchor="middle" font-size="11" fill="#555">${monthLabel}</text>
+          <text x="${(x + barW / 2).toFixed(1)}" y="${(height - 10).toFixed(1)}" text-anchor="middle" font-size="15" font-weight="600" fill="#444">${monthLabel}</text>
         </g>
       `;
     })
@@ -435,7 +555,7 @@ function renderSvgBarChart(containerEl, values, formatValueText, accentColor = "
 
   const baseLineY = padTop + plotH;
   containerEl.innerHTML = `
-    <svg viewBox="0 0 ${width} ${height}" width="100%" height="auto" role="img" style="display:block;max-width:100%;">
+    <svg viewBox="0 0 ${width} ${height}" width="100%" role="img" style="display:block;width:100%;height:auto;max-width:100%;">
       <line x1="${padLeft}" y1="${baseLineY}" x2="${width - padRight}" y2="${baseLineY}" stroke="#d8dde2" stroke-width="1" />
       ${barsSvg}
     </svg>
@@ -444,6 +564,7 @@ function renderSvgBarChart(containerEl, values, formatValueText, accentColor = "
 
 function syncMenuChartSelect(options) {
   if (!chartMenuSelectEl) return;
+  chartMenuSelectEl.classList.add("compact-select", "chart-menu-select");
   const prevVal = chartMenuSelectEl.value;
   chartMenuSelectEl.innerHTML = "";
 
@@ -468,11 +589,10 @@ function syncMenuChartSelect(options) {
 }
 
 function renderYearlyCharts(allEntries, masterMenus, year) {
-  if (chartYearLabelEl) {
-    chartYearLabelEl.textContent = `${year}年`;
-  }
+  const availableYears = collectAvailableYears(allEntries);
+  const activeYear = ensureAndSyncChartYearSelect(availableYears, year) || year;
 
-  const monthlyMins = buildMonthlyStudyMinutes(allEntries, year);
+  const monthlyMins = buildMonthlyStudyMinutes(allEntries, activeYear);
   renderSvgBarChart(
     studyTimeChartEl,
     monthlyMins,
@@ -486,13 +606,13 @@ function renderYearlyCharts(allEntries, masterMenus, year) {
     "#4f775d"
   );
 
-  const menuOptions = collectChartMenuOptions(allEntries, masterMenus, year);
+  const menuOptions = collectChartMenuOptions(allEntries, masterMenus, activeYear);
   syncMenuChartSelect(menuOptions);
 
   const selectedMenuId = chartMenuSelectEl ? chartMenuSelectEl.value : "";
   const selectedMenu = menuOptions.find((o) => o.id === selectedMenuId);
   const unit = selectedMenu ? selectedMenu.unit : "";
-  const monthlyQty = buildMonthlyMenuQty(allEntries, masterMenus, year, selectedMenuId);
+  const monthlyQty = buildMonthlyMenuQty(allEntries, masterMenus, activeYear, selectedMenuId);
 
   renderSvgBarChart(
     menuQtyChartEl,
@@ -727,30 +847,9 @@ function renderDetailPanels(allEntries, masterMenus, todayInfo, weekRange) {
   }
 }
 
-function renderStatus(allEntries, masterMenus) {
-  const todayInfo = getTodayParts();
-  const weekRange = getCurrentWeekRange(todayInfo.dateObj);
-
-  let weekMinutes = 0;
-  let monthMinutes = 0;
-
-  allEntries.forEach((entry) => {
-    if (isDateInRange(entry.date, weekRange.start, weekRange.end)) {
-      weekMinutes += entry.minutes;
-    }
-    if (isDateInCurrentMonth(entry.date, todayInfo.y, todayInfo.dateObj.getMonth())) {
-      monthMinutes += entry.minutes;
-    }
-  });
-
-  if (weekTotalEl) weekTotalEl.textContent = formatMinutesToLabel(weekMinutes);
-  if (monthTotalEl) monthTotalEl.textContent = formatMinutesToLabel(monthMinutes);
-  latestRenderedEntries = allEntries;
-  latestRenderedMenus = masterMenus;
-  renderDetailPanels(allEntries, masterMenus, todayInfo, weekRange);
-
+function renderMenuSummarySection(allEntries, masterMenus) {
+  if (!menuStatusListEl) return;
   const selectedYm = getSelectedYearMonth();
-  renderYearlyCharts(allEntries, masterMenus, selectedYm.year);
 
   // 対象年に学習履歴（qty > 0）があるメニューだけを対象にする
   const yearActiveMenus = getYearActiveMenus(allEntries, masterMenus, selectedYm.year);
@@ -782,7 +881,6 @@ function renderStatus(allEntries, masterMenus) {
     });
   });
 
-  if (!menuStatusListEl) return;
   menuStatusListEl.innerHTML = "";
 
   const rows = Array.from(menuStatsMap.values());
@@ -822,14 +920,43 @@ function renderStatus(allEntries, masterMenus) {
   });
 }
 
-async function initStatusPage() {
-  initYearMonthSelects();
+function renderStatus(allEntries, masterMenus) {
+  initYearMonthSelects(allEntries);
 
+  const todayInfo = getTodayParts();
+  const weekRange = getCurrentWeekRange(todayInfo.dateObj);
+
+  let weekMinutes = 0;
+  let monthMinutes = 0;
+
+  allEntries.forEach((entry) => {
+    if (isDateInRange(entry.date, weekRange.start, weekRange.end)) {
+      weekMinutes += entry.minutes;
+    }
+    if (isDateInCurrentMonth(entry.date, todayInfo.y, todayInfo.dateObj.getMonth())) {
+      monthMinutes += entry.minutes;
+    }
+  });
+
+  if (weekTotalEl) weekTotalEl.textContent = formatMinutesToLabel(weekMinutes);
+  if (monthTotalEl) monthTotalEl.textContent = formatMinutesToLabel(monthMinutes);
+  latestRenderedEntries = allEntries;
+  latestRenderedMenus = masterMenus;
+  renderDetailPanels(allEntries, masterMenus, todayInfo, weekRange);
+
+  const selectedYm = getSelectedYearMonth();
+  renderYearlyCharts(allEntries, masterMenus, selectedYm.year);
+  renderMenuSummarySection(allEntries, masterMenus);
+}
+
+async function initStatusPage() {
   const seq = ++statusLoadSeq;
   const localEntries = collectLocalLogEntries();
   const initialMenus = loadMasterMenusForStatus();
 
-  renderStatus(mergeEntriesByDate(localEntries, {}), initialMenus);
+  const initialMerged = mergeEntriesByDate(localEntries, {});
+  initYearMonthSelects(initialMerged);
+  renderStatus(initialMerged, initialMenus);
 
   const todayInfo = getTodayParts();
   const weekRange = getCurrentWeekRange(todayInfo.dateObj);
@@ -837,12 +964,23 @@ async function initStatusPage() {
   const prevMonthInfo = getPreviousMonthInfo(todayInfo.y, todayInfo.dateObj.getMonth());
   const selectedYm = getSelectedYearMonth();
   const currentYm = `${todayInfo.y}-${todayInfo.m}`;
+
+  // 2025年〜現在年の各月を取得して、過去年に記録があってもプルダウンに出るようにする
+  const yearsToFetch = [];
+  for (let y = 2025; y <= todayInfo.y; y++) {
+    yearsToFetch.push(y);
+  }
+  if (!yearsToFetch.includes(selectedYm.year)) {
+    yearsToFetch.push(selectedYm.year);
+  }
+  const yearMonths = yearsToFetch.flatMap((y) => getYearMonthStrings(y));
+
   const targetMonths = Array.from(
     new Set([
       currentYm,
       prevMonthInfo.ym,
       selectedYm.ym,
-      ...getYearMonthStrings(selectedYm.year),
+      ...yearMonths,
       toYmStr(weekRange.start),
       toYmStr(weekRange.end),
       toYmStr(prevWeekRange.start),
