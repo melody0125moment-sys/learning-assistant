@@ -24,6 +24,16 @@ function formatMinutesToLabel(totalMins) {
   return `${h}時間${m}分`;
 }
 
+function formatDiffMinutesToLabel(diffMins) {
+  const diff = Math.round(Number(diffMins) || 0);
+  if (diff === 0) return "±0分";
+  const sign = diff > 0 ? "+" : "-";
+  const absMins = Math.abs(diff);
+  const h = Math.floor(absMins / 60);
+  const m = absMins % 60;
+  return `${sign}${h}時間${m}分`;
+}
+
 function getTodayParts() {
   const now = new Date();
   const y = now.getFullYear();
@@ -39,6 +49,26 @@ function getCurrentWeekRange(todayObj) {
   const start = new Date(todayObj.getFullYear(), todayObj.getMonth(), todayObj.getDate() + diffToMon);
   const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
   return { start, end };
+}
+
+// 月曜始まりで「前週の月曜〜日曜」の範囲を取得
+function getPreviousWeekRange(currentWeekRange) {
+  const start = new Date(
+    currentWeekRange.start.getFullYear(),
+    currentWeekRange.start.getMonth(),
+    currentWeekRange.start.getDate() - 7
+  );
+  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+  return { start, end };
+}
+
+function getPreviousMonthInfo(year, monthIndex) {
+  const prevDateObj = new Date(year, monthIndex - 1, 1);
+  return {
+    year: prevDateObj.getFullYear(),
+    monthIndex: prevDateObj.getMonth(),
+    ym: toYmStr(prevDateObj)
+  };
 }
 
 function parseDateStrLocal(dateStr) {
@@ -238,43 +268,7 @@ function getSelectedYearMonth() {
   };
 }
 
-function buildPeriodDetailContent(panelEl, entries, masterMenus) {
-  if (!panelEl) return;
-  panelEl.innerHTML = "";
-
-  if (!Array.isArray(entries) || entries.length === 0) {
-    const p = document.createElement("p");
-    p.className = "empty-msg";
-    p.textContent = "この期間の記録はまだありません。";
-    panelEl.appendChild(p);
-    return;
-  }
-
-  const dayHeading = document.createElement("div");
-  dayHeading.className = "detail-sub-heading";
-  dayHeading.textContent = "日別の勉強時間";
-  panelEl.appendChild(dayHeading);
-
-  const dayList = document.createElement("ul");
-  dayList.className = "detail-mini-list";
-  [...entries]
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .forEach((entry) => {
-      const li = document.createElement("li");
-      li.className = "detail-mini-item";
-
-      const dSpan = document.createElement("span");
-      dSpan.textContent = entry.date;
-
-      const tSpan = document.createElement("span");
-      tSpan.textContent = formatMinutesToLabel(entry.minutes);
-
-      li.appendChild(dSpan);
-      li.appendChild(tSpan);
-      dayList.appendChild(li);
-    });
-  panelEl.appendChild(dayList);
-
+function appendImplementedMenus(panelEl, entries, masterMenus) {
   const menuTotals = new Map();
   masterMenus.forEach((m) => {
     if (m && m.id) {
@@ -322,18 +316,144 @@ function buildPeriodDetailContent(panelEl, entries, masterMenus) {
   }
 }
 
+function buildWeekDetailContent(panelEl, weekEntries, masterMenus, prevWeekSummary) {
+  if (!panelEl) return;
+  panelEl.innerHTML = "";
+
+  const prevList = document.createElement("ul");
+  prevList.className = "detail-mini-list";
+
+  const prevTotalLi = document.createElement("li");
+  prevTotalLi.className = "detail-mini-item";
+  const prevTotalLabel = document.createElement("span");
+  prevTotalLabel.textContent = "前週の合計";
+  const prevTotalVal = document.createElement("span");
+  prevTotalVal.textContent = formatMinutesToLabel(prevWeekSummary.prevWeekMinutes);
+  prevTotalLi.appendChild(prevTotalLabel);
+  prevTotalLi.appendChild(prevTotalVal);
+
+  const diffLi = document.createElement("li");
+  diffLi.className = "detail-mini-item";
+  const diffLabel = document.createElement("span");
+  diffLabel.textContent = "前週との差";
+  const diffVal = document.createElement("span");
+  diffVal.textContent = formatDiffMinutesToLabel(
+    prevWeekSummary.currentWeekMinutes - prevWeekSummary.prevWeekMinutes
+  );
+  diffLi.appendChild(diffLabel);
+  diffLi.appendChild(diffVal);
+
+  prevList.appendChild(prevTotalLi);
+  prevList.appendChild(diffLi);
+  panelEl.appendChild(prevList);
+
+  if (!Array.isArray(weekEntries) || weekEntries.length === 0) {
+    const p = document.createElement("p");
+    p.className = "empty-msg";
+    p.textContent = "この期間の記録はまだありません。";
+    panelEl.appendChild(p);
+    return;
+  }
+
+  const dayHeading = document.createElement("div");
+  dayHeading.className = "detail-sub-heading";
+  dayHeading.textContent = "日別の勉強時間";
+  panelEl.appendChild(dayHeading);
+
+  const dayList = document.createElement("ul");
+  dayList.className = "detail-mini-list";
+  [...weekEntries]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .forEach((entry) => {
+      const li = document.createElement("li");
+      li.className = "detail-mini-item";
+
+      const dSpan = document.createElement("span");
+      dSpan.textContent = entry.date;
+
+      const tSpan = document.createElement("span");
+      tSpan.textContent = formatMinutesToLabel(entry.minutes);
+
+      li.appendChild(dSpan);
+      li.appendChild(tSpan);
+      dayList.appendChild(li);
+    });
+  panelEl.appendChild(dayList);
+
+  appendImplementedMenus(panelEl, weekEntries, masterMenus);
+}
+
+function buildMonthDetailContent(panelEl, monthEntries, masterMenus, prevMonthSummary) {
+  if (!panelEl) return;
+  panelEl.innerHTML = "";
+
+  const prevList = document.createElement("ul");
+  prevList.className = "detail-mini-list";
+
+  const prevTotalLi = document.createElement("li");
+  prevTotalLi.className = "detail-mini-item";
+  const prevTotalLabel = document.createElement("span");
+  prevTotalLabel.textContent = "前月の合計";
+  const prevTotalVal = document.createElement("span");
+  prevTotalVal.textContent = formatMinutesToLabel(prevMonthSummary.prevMonthMinutes);
+  prevTotalLi.appendChild(prevTotalLabel);
+  prevTotalLi.appendChild(prevTotalVal);
+
+  const diffLi = document.createElement("li");
+  diffLi.className = "detail-mini-item";
+  const diffLabel = document.createElement("span");
+  diffLabel.textContent = "前月との差";
+  const diffVal = document.createElement("span");
+  diffVal.textContent = formatDiffMinutesToLabel(
+    prevMonthSummary.currentMonthMinutes - prevMonthSummary.prevMonthMinutes
+  );
+  diffLi.appendChild(diffLabel);
+  diffLi.appendChild(diffVal);
+
+  prevList.appendChild(prevTotalLi);
+  prevList.appendChild(diffLi);
+  panelEl.appendChild(prevList);
+
+  if (!Array.isArray(monthEntries) || monthEntries.length === 0) {
+    const p = document.createElement("p");
+    p.className = "empty-msg";
+    p.textContent = "この期間の記録はまだありません。";
+    panelEl.appendChild(p);
+    return;
+  }
+
+  appendImplementedMenus(panelEl, monthEntries, masterMenus);
+}
+
 function renderDetailPanels(allEntries, masterMenus, todayInfo, weekRange) {
+  const prevWeekRange = getPreviousWeekRange(weekRange);
+  const prevMonthInfo = getPreviousMonthInfo(todayInfo.y, todayInfo.dateObj.getMonth());
+
   const weekEntries = allEntries.filter((entry) =>
     isDateInRange(entry.date, weekRange.start, weekRange.end)
+  );
+  const prevWeekEntries = allEntries.filter((entry) =>
+    isDateInRange(entry.date, prevWeekRange.start, prevWeekRange.end)
   );
   const monthEntries = allEntries.filter((entry) =>
     isDateInCurrentMonth(entry.date, todayInfo.y, todayInfo.dateObj.getMonth())
   );
+  const prevMonthEntries = allEntries.filter((entry) =>
+    isDateInCurrentMonth(entry.date, prevMonthInfo.year, prevMonthInfo.monthIndex)
+  );
+
+  const currentWeekMinutes = weekEntries.reduce((sum, e) => sum + Number(e.minutes || 0), 0);
+  const prevWeekMinutes = prevWeekEntries.reduce((sum, e) => sum + Number(e.minutes || 0), 0);
+  const currentMonthMinutes = monthEntries.reduce((sum, e) => sum + Number(e.minutes || 0), 0);
+  const prevMonthMinutes = prevMonthEntries.reduce((sum, e) => sum + Number(e.minutes || 0), 0);
 
   if (weekDetailPanel) {
     weekDetailPanel.hidden = !weekDetailOpen;
     if (weekDetailOpen) {
-      buildPeriodDetailContent(weekDetailPanel, weekEntries, masterMenus);
+      buildWeekDetailContent(weekDetailPanel, weekEntries, masterMenus, {
+        currentWeekMinutes,
+        prevWeekMinutes
+      });
     }
   }
   if (weekDetailBtn) {
@@ -345,7 +465,10 @@ function renderDetailPanels(allEntries, masterMenus, todayInfo, weekRange) {
   if (monthDetailPanel) {
     monthDetailPanel.hidden = !monthDetailOpen;
     if (monthDetailOpen) {
-      buildPeriodDetailContent(monthDetailPanel, monthEntries, masterMenus);
+      buildMonthDetailContent(monthDetailPanel, monthEntries, masterMenus, {
+        currentMonthMinutes,
+        prevMonthMinutes
+      });
     }
   }
   if (monthDetailBtn) {
@@ -471,10 +594,20 @@ async function initStatusPage() {
 
   const todayInfo = getTodayParts();
   const weekRange = getCurrentWeekRange(todayInfo.dateObj);
+  const prevWeekRange = getPreviousWeekRange(weekRange);
+  const prevMonthInfo = getPreviousMonthInfo(todayInfo.y, todayInfo.dateObj.getMonth());
   const selectedYm = getSelectedYearMonth();
   const currentYm = `${todayInfo.y}-${todayInfo.m}`;
   const targetMonths = Array.from(
-    new Set([currentYm, selectedYm.ym, toYmStr(weekRange.start), toYmStr(weekRange.end)])
+    new Set([
+      currentYm,
+      prevMonthInfo.ym,
+      selectedYm.ym,
+      toYmStr(weekRange.start),
+      toYmStr(weekRange.end),
+      toYmStr(prevWeekRange.start),
+      toYmStr(prevWeekRange.end)
+    ])
   );
 
   const [monthMaps, latestMenus] = await Promise.all([
