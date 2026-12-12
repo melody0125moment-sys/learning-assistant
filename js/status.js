@@ -94,6 +94,12 @@ function isDateInCurrentMonth(dateStr, year, monthIndex) {
   return d.getFullYear() === year && d.getMonth() === monthIndex;
 }
 
+function isDateInYear(dateStr, year) {
+  const d = parseDateStrLocal(dateStr);
+  if (!d) return false;
+  return d.getFullYear() === year;
+}
+
 function toYmStr(dateObj) {
   const y = dateObj.getFullYear();
   const m = String(dateObj.getMonth() + 1).padStart(2, "0");
@@ -299,36 +305,75 @@ function buildMonthlyStudyMinutes(allEntries, year) {
   return monthlyMins;
 }
 
-function collectChartMenuOptions(allEntries, masterMenus, year) {
-  const map = new Map();
+// 対象年の記録で実際に qty > 0 の学習履歴があるメニューだけを返す
+function getYearActiveMenus(allEntries, masterMenus, year) {
+  const yearEntries = allEntries.filter((entry) => isDateInYear(entry.date, year));
+  const menuInfoMap = new Map();
+
   masterMenus.forEach((m) => {
     if (m && m.id) {
-      map.set(String(m.id), {
+      menuInfoMap.set(String(m.id), {
         id: String(m.id),
         label: m.label || String(m.id),
-        unit: m.unit || ""
+        unit: m.unit || "",
+        mainCategory: m.mainCategory || "",
+        subCategory: m.subCategory || "",
+        yearQty: 0,
+        yearDays: 0
       });
     }
   });
 
-  allEntries.forEach((entry) => {
-    const d = parseDateStrLocal(entry.date);
-    if (!d || d.getFullYear() !== year) return;
-    const eMenus = Array.isArray(entry.menus) && entry.menus.length > 0 ? entry.menus : masterMenus;
-    eMenus.forEach((m) => {
+  yearEntries.forEach((entry) => {
+    const counts = entry && entry.counts && typeof entry.counts === "object" ? entry.counts : {};
+    const entryMenus = Array.isArray(entry.menus) && entry.menus.length > 0 ? entry.menus : [];
+
+    entryMenus.forEach((m) => {
       if (!m || !m.id) return;
       const id = String(m.id);
-      if (!map.has(id)) {
-        map.set(id, {
+      if (!menuInfoMap.has(id)) {
+        menuInfoMap.set(id, {
           id,
           label: m.label || id,
-          unit: m.unit || ""
+          unit: m.unit || "",
+          mainCategory: m.mainCategory || "",
+          subCategory: m.subCategory || "",
+          yearQty: 0,
+          yearDays: 0
         });
       }
     });
+
+    Object.entries(counts).forEach(([rawId, rawQty]) => {
+      const id = String(rawId || "");
+      const qty = Number(rawQty || 0);
+      if (!id || qty <= 0) return;
+      if (!menuInfoMap.has(id)) {
+        menuInfoMap.set(id, {
+          id,
+          label: id,
+          unit: "",
+          mainCategory: "",
+          subCategory: "",
+          yearQty: 0,
+          yearDays: 0
+        });
+      }
+      const info = menuInfoMap.get(id);
+      info.yearQty += qty;
+      info.yearDays += 1;
+    });
   });
 
-  return Array.from(map.values());
+  return Array.from(menuInfoMap.values()).filter((item) => item.yearQty > 0);
+}
+
+function collectChartMenuOptions(allEntries, masterMenus, year) {
+  return getYearActiveMenus(allEntries, masterMenus, year).map((item) => ({
+    id: item.id,
+    label: item.label,
+    unit: item.unit
+  }));
 }
 
 function buildMonthlyMenuQty(allEntries, masterMenus, year, menuId) {
@@ -338,10 +383,6 @@ function buildMonthlyMenuQty(allEntries, masterMenus, year, menuId) {
   allEntries.forEach((entry) => {
     const d = parseDateStrLocal(entry.date);
     if (!d || d.getFullYear() !== year) return;
-    const eMenus = Array.isArray(entry.menus) && entry.menus.length > 0 ? entry.menus : masterMenus;
-    const hasMenu = eMenus.some((m) => m && String(m.id) === String(menuId));
-    if (!hasMenu) return;
-
     const qty = Number((entry.counts && entry.counts[menuId]) || 0);
     if (qty > 0) {
       monthlyQty[d.getMonth()] += qty;
@@ -406,6 +447,12 @@ function syncMenuChartSelect(options) {
   const prevVal = chartMenuSelectEl.value;
   chartMenuSelectEl.innerHTML = "";
 
+  if (options.length === 0) {
+    chartMenuSelectEl.disabled = true;
+    return;
+  }
+
+  chartMenuSelectEl.disabled = false;
   options.forEach((optItem) => {
     const opt = document.createElement("option");
     opt.value = optItem.id;
@@ -415,7 +462,7 @@ function syncMenuChartSelect(options) {
 
   if (options.some((o) => o.id === prevVal)) {
     chartMenuSelectEl.value = prevVal;
-  } else if (options.length > 0) {
+  } else {
     chartMenuSelectEl.value = options[0].id;
   }
 }
@@ -456,51 +503,66 @@ function renderYearlyCharts(allEntries, masterMenus, year) {
 }
 
 function appendImplementedMenus(panelEl, entries, masterMenus) {
+  if (!panelEl) return;
+
   const menuTotals = new Map();
   masterMenus.forEach((m) => {
     if (m && m.id) {
-      menuTotals.set(m.id, { label: m.label || m.id, unit: m.unit || "", qty: 0 });
+      menuTotals.set(String(m.id), {
+        label: m.label || String(m.id),
+        unit: m.unit || "",
+        qty: 0
+      });
     }
   });
+
   entries.forEach((entry) => {
-    const eMenus = Array.isArray(entry.menus) && entry.menus.length > 0 ? entry.menus : masterMenus;
+    const counts = entry && entry.counts && typeof entry.counts === "object" ? entry.counts : {};
+    const eMenus = Array.isArray(entry.menus) && entry.menus.length > 0 ? entry.menus : [];
     eMenus.forEach((m) => {
       if (!m || !m.id) return;
-      if (!menuTotals.has(m.id)) {
-        menuTotals.set(m.id, { label: m.label || m.id, unit: m.unit || "", qty: 0 });
+      const id = String(m.id);
+      if (!menuTotals.has(id)) {
+        menuTotals.set(id, { label: m.label || id, unit: m.unit || "", qty: 0 });
       }
-      const q = Number(entry.counts[m.id] || 0);
-      if (q > 0) {
-        menuTotals.get(m.id).qty += q;
+    });
+
+    Object.entries(counts).forEach(([rawId, rawQty]) => {
+      const id = String(rawId || "");
+      const qty = Number(rawQty || 0);
+      if (!id || qty <= 0) return;
+      if (!menuTotals.has(id)) {
+        menuTotals.set(id, { label: id, unit: "", qty: 0 });
       }
+      menuTotals.get(id).qty += qty;
     });
   });
 
   const activeMenusList = Array.from(menuTotals.values()).filter((x) => x.qty > 0);
-  if (activeMenusList.length > 0) {
-    const mHeading = document.createElement("div");
-    mHeading.className = "detail-sub-heading";
-    mHeading.textContent = "実施したメニュー";
-    panelEl.appendChild(mHeading);
+  if (activeMenusList.length === 0) return;
 
-    const mList = document.createElement("ul");
-    mList.className = "detail-mini-list";
-    activeMenusList.forEach((item) => {
-      const li = document.createElement("li");
-      li.className = "detail-mini-item";
+  const mHeading = document.createElement("div");
+  mHeading.className = "detail-sub-heading";
+  mHeading.textContent = "実施したメニュー";
+  panelEl.appendChild(mHeading);
 
-      const nSpan = document.createElement("span");
-      nSpan.textContent = item.label;
+  const mList = document.createElement("ul");
+  mList.className = "detail-mini-list";
+  activeMenusList.forEach((item) => {
+    const li = document.createElement("li");
+    li.className = "detail-mini-item";
 
-      const qSpan = document.createElement("span");
-      qSpan.textContent = `${item.qty}${item.unit}`;
+    const nSpan = document.createElement("span");
+    nSpan.textContent = item.label;
 
-      li.appendChild(nSpan);
-      li.appendChild(qSpan);
-      mList.appendChild(li);
-    });
-    panelEl.appendChild(mList);
-  }
+    const qSpan = document.createElement("span");
+    qSpan.textContent = `${item.qty}${item.unit}`;
+
+    li.appendChild(nSpan);
+    li.appendChild(qSpan);
+    mList.appendChild(li);
+  });
+  panelEl.appendChild(mList);
 }
 
 function buildWeekDetailContent(panelEl, weekEntries, masterMenus, prevWeekSummary) {
@@ -690,13 +752,14 @@ function renderStatus(allEntries, masterMenus) {
   const selectedYm = getSelectedYearMonth();
   renderYearlyCharts(allEntries, masterMenus, selectedYm.year);
 
+  // 対象年に学習履歴（qty > 0）があるメニューだけを対象にする
+  const yearActiveMenus = getYearActiveMenus(allEntries, masterMenus, selectedYm.year);
   const filteredEntries = allEntries.filter((entry) =>
     isDateInCurrentMonth(entry.date, selectedYm.year, selectedYm.monthIndex)
   );
 
-  // メニューごとの集計マップ
   const menuStatsMap = new Map();
-  masterMenus.forEach((m) => {
+  yearActiveMenus.forEach((m) => {
     menuStatsMap.set(m.id, {
       id: m.id,
       label: m.label,
@@ -709,23 +772,10 @@ function renderStatus(allEntries, masterMenus) {
   });
 
   filteredEntries.forEach((entry) => {
-    const entryMenus = Array.isArray(entry.menus) && entry.menus.length > 0 ? entry.menus : masterMenus;
-    entryMenus.forEach((m) => {
-      if (!m || !m.id) return;
-      if (!menuStatsMap.has(m.id)) {
-        menuStatsMap.set(m.id, {
-          id: m.id,
-          label: m.label || m.id,
-          unit: m.unit || "",
-          mainCategory: m.mainCategory || "",
-          subCategory: m.subCategory || "",
-          totalQty: 0,
-          loggedDays: 0
-        });
-      }
-      const qty = Number(entry.counts[m.id] || 0);
+    const counts = entry && entry.counts && typeof entry.counts === "object" ? entry.counts : {};
+    menuStatsMap.forEach((stat, menuId) => {
+      const qty = Number(counts[menuId] || 0);
       if (qty > 0) {
-        const stat = menuStatsMap.get(m.id);
         stat.totalQty += qty;
         stat.loggedDays += 1;
       }
@@ -739,7 +789,7 @@ function renderStatus(allEntries, masterMenus) {
   if (rows.length === 0) {
     const empty = document.createElement("p");
     empty.className = "sub-caption";
-    empty.textContent = "集計できるメニューデータがありません。";
+    empty.textContent = `${selectedYm.year}年の学習履歴があるメニューはありません。`;
     menuStatusListEl.appendChild(empty);
     return;
   }
