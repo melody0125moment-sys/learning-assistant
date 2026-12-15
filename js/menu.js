@@ -186,8 +186,8 @@ function refreshCategorySelects(selectedMain = "", selectedSub = "") {
 
 if (mainCatEl) {
   mainCatEl.addEventListener("change", () => {
-    const categoryMap = loadCategoryMap();
-    const subOptions = getSubOptionsForMain(categoryMap, mainCatEl.value);
+    const categoryData = loadCategoryMap();
+    const subOptions = getSubOptionsForMain(categoryData, mainCatEl.value);
     fillCategorySelect(subCatEl, subOptions, "");
   });
 }
@@ -306,8 +306,7 @@ function attachSmoothLongPress(row, initialIndex) {
   };
 
   const onPointerDown = (e) => {
-    if (e.target.closest("button, input, textarea")) return;
-    if (e.target.closest("button, input")) return;
+    if (e.target.closest("button, input, textarea, select, a, label")) return;
     if (menus.length <= 1) return;
 
     const y = getClientY(e);
@@ -402,22 +401,25 @@ function render() {
       const editWrap = document.createElement("div");
       editWrap.className = "edit-inline-grid";
 
-      const categoryMap = loadCategoryMap();
+      const categoryData = loadCategoryMap();
+      const mainOptions = categoryData.mains
+        .map((m) => String(m.name || "").trim())
+        .filter((name, i, arr) => name && arr.indexOf(name) === i);
 
       const mainCatInput = document.createElement("select");
       mainCatInput.id = `edit-main-cat-${idx}`;
-      fillCategorySelect(mainCatInput, Object.keys(categoryMap), item.mainCategory || "");
+      fillCategorySelect(mainCatInput, mainOptions, item.mainCategory || "");
 
       const subCatInput = document.createElement("select");
       subCatInput.id = `edit-sub-cat-${idx}`;
       fillCategorySelect(
         subCatInput,
-        getSubOptionsForMain(categoryMap, item.mainCategory || ""),
+        getSubOptionsForMain(categoryData, mainCatInput.value || item.mainCategory || ""),
         item.subCategory || ""
       );
 
       mainCatInput.addEventListener("change", () => {
-        fillCategorySelect(subCatInput, getSubOptionsForMain(categoryMap, mainCatInput.value), "");
+        fillCategorySelect(subCatInput, getSubOptionsForMain(categoryData, mainCatInput.value), "");
       });
 
       const nameInput = document.createElement("input");
@@ -544,18 +546,24 @@ function render() {
       info.appendChild(sub);
 
       if (item.detail) {
+        const isInitiallyOpen = Boolean(item.detailOpen);
+
         const toggleBtn = document.createElement("button");
         toggleBtn.type = "button";
         toggleBtn.className = "menu-detail-toggle";
-        toggleBtn.textContent = "詳細を見る";
+        toggleBtn.textContent = isInitiallyOpen ? "詳細を閉じる" : "詳細を見る";
 
         const detailBox = document.createElement("div");
-        detailBox.className = "menu-detail-box";
+        detailBox.className = "menu-detail-box" + (isInitiallyOpen ? " is-open" : "");
         detailBox.textContent = item.detail;
 
-        toggleBtn.addEventListener("click", () => {
-          const isOpen = detailBox.classList.toggle("is-open");
-          toggleBtn.textContent = isOpen ? "詳細を閉じる" : "詳細を見る";
+        toggleBtn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const nextOpen = !detailBox.classList.contains("is-open");
+          item.detailOpen = nextOpen;
+          detailBox.classList.toggle("is-open", nextOpen);
+          toggleBtn.textContent = nextOpen ? "詳細を閉じる" : "詳細を見る";
         });
 
         info.appendChild(toggleBtn);
@@ -640,7 +648,18 @@ async function initMenus() {
   }
 
   if (!hasUserMutated && Array.isArray(sheetMenus)) {
-    menus = sheetMenus;
+    const prevById = new Map(
+      menus.filter((m) => m && m.id).map((m) => [String(m.id), m])
+    );
+    menus = sheetMenus.map((m) => {
+      if (!m || typeof m !== "object") return m;
+      const prev = m.id ? prevById.get(String(m.id)) : null;
+      return {
+        ...m,
+        detailOpen: prev ? Boolean(prev.detailOpen) : Boolean(m.detailOpen),
+        editing: prev ? Boolean(prev.editing) : Boolean(m.editing)
+      };
+    });
     try {
       localStorage.setItem(STORAGE_MENUS_KEY, JSON.stringify(menus));
     } catch (e) {}
