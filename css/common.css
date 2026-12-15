@@ -481,3 +481,19 @@ textarea {
     touch-action: manipulation;
   }
 }
+
+.global-menu .menu-list a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.global-menu .menu-list a i {
+  width: 20px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.global-menu .menu-list a.is-indented {
+  padding-left: 28px;
+}
