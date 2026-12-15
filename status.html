@@ -79,6 +79,35 @@
       </div>
       <div id="menu-status-list"></div>
     </section>
+    <template id="tpl-cat-main">
+    <div class="cat-main-group">
+      <button type="button" class="cat-main-toggle" aria-expanded="false">
+        <span class="cat-main-title"></span>
+        <span class="cat-arrow" aria-hidden="true">▼</span>
+      </button>
+      <div class="cat-sub-container" hidden></div>
+    </div>
+  </template>
+
+  <template id="tpl-cat-sub">
+    <div class="cat-sub-group">
+      <button type="button" class="cat-sub-toggle" aria-expanded="false">
+        <span class="cat-sub-title"></span>
+        <span class="cat-arrow" aria-hidden="true">▼</span>
+      </button>
+      <div class="cat-menu-list" hidden></div>
+    </div>
+  </template>
+
+  <template id="tpl-status-menu-row">
+    <div class="status-menu-row">
+      <div class="status-menu-left">
+        <div class="menu-category"></div>
+        <div class="menu-title"></div>
+      </div>
+      <div class="status-menu-metrics"></div>
+    </div>
+  </template>
   </main>
 
   <script src="js/common.js"></script>

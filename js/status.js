@@ -17,6 +17,10 @@ const studyTimeChartEl = document.getElementById("study-time-chart");
 const chartMenuSelectEl = document.getElementById("chart-menu-select");
 const menuQtyChartEl = document.getElementById("menu-qty-chart");
 
+const tplCatMain = document.getElementById("tpl-cat-main");
+const tplCatSub = document.getElementById("tpl-cat-sub");
+const tplStatusMenuRow = document.getElementById("tpl-status-menu-row");
+
 let weekDetailOpen = false;
 let monthDetailOpen = false;
 let latestRenderedEntries = [];
@@ -25,6 +29,9 @@ let hasUserSelectedYear = false;
 let chartYearSelectEl = null;
 let chartYearWrapEl = null;
 let chartYearUnitEl = null;
+
+const openMainCategories = new Set();
+const openSubCategories = new Set();
 
 function formatMinutesToLabel(totalMins) {
   const safe = Math.max(0, Math.floor(Number(totalMins) || 0));
@@ -856,11 +863,30 @@ function renderDetailPanels(allEntries, masterMenus, todayInfo, weekRange) {
   }
 }
 
+function bindAccordionToggle(btnEl, panelEl, groupEl, stateSet, stateKey) {
+  if (!btnEl || !panelEl || !groupEl) return;
+  const syncState = (isOpen) => {
+    groupEl.classList.toggle("is-open", isOpen);
+    panelEl.hidden = !isOpen;
+    btnEl.setAttribute("aria-expanded", String(isOpen));
+  };
+
+  syncState(stateSet.has(stateKey));
+  btnEl.addEventListener("click", () => {
+    const nextOpen = !groupEl.classList.contains("is-open");
+    if (nextOpen) {
+      stateSet.add(stateKey);
+    } else {
+      stateSet.delete(stateKey);
+    }
+    syncState(nextOpen);
+  });
+}
+
 function renderMenuSummarySection(allEntries, masterMenus) {
   if (!menuStatusListEl) return;
   const selectedYm = getSelectedYearMonth();
 
-  // 対象年に学習履歴（qty > 0）があるメニューだけを対象にする
   const yearActiveMenus = getYearActiveMenus(allEntries, masterMenus, selectedYm.year);
   const filteredEntries = allEntries.filter((entry) =>
     isDateInCurrentMonth(entry.date, selectedYm.year, selectedYm.monthIndex)
@@ -901,31 +927,71 @@ function renderMenuSummarySection(allEntries, masterMenus) {
     return;
   }
 
+  const tree = new Map();
   rows.forEach((stat) => {
-    const row = document.createElement("div");
-    row.className = "status-menu-row";
+    const mainName = String(stat.mainCategory || "").trim() || "カテゴリなし";
+    const subName = String(stat.subCategory || "").trim() || "その他";
+    if (!tree.has(mainName)) tree.set(mainName, new Map());
+    const subMap = tree.get(mainName);
+    if (!subMap.has(subName)) subMap.set(subName, []);
+    subMap.get(subName).push(stat);
+  });
 
-    const left = document.createElement("div");
-    const catLine = [stat.mainCategory, stat.subCategory].filter(Boolean).join(" / ");
-    if (catLine) {
-      const catEl = document.createElement("div");
-      catEl.className = "menu-category";
-      catEl.textContent = catLine;
-      left.appendChild(catEl);
-    }
+  tree.forEach((subMap, mainName) => {
+    const mainFrag = tplCatMain ? tplCatMain.content.cloneNode(true) : null;
+    if (!mainFrag) return;
 
-    const titleEl = document.createElement("div");
-    titleEl.className = "menu-title";
-    titleEl.textContent = stat.label;
-    left.appendChild(titleEl);
+    const mainGroup = mainFrag.querySelector(".cat-main-group");
+    const mainBtn = mainFrag.querySelector(".cat-main-toggle");
+    const mainTitle = mainFrag.querySelector(".cat-main-title");
+    const subContainer = mainFrag.querySelector(".cat-sub-container");
 
-    const right = document.createElement("div");
-    right.className = "status-menu-metrics";
-    right.textContent = `合計 ${stat.totalQty}${stat.unit}（実施 ${stat.loggedDays}日）`;
+    mainTitle.textContent = mainName;
+    bindAccordionToggle(mainBtn, subContainer, mainGroup, openMainCategories, mainName);
 
-    row.appendChild(left);
-    row.appendChild(right);
-    menuStatusListEl.appendChild(row);
+    subMap.forEach((menuStats, subName) => {
+      const subFrag = tplCatSub ? tplCatSub.content.cloneNode(true) : null;
+      if (!subFrag) return;
+
+      const subGroup = subFrag.querySelector(".cat-sub-group");
+      const subBtn = subFrag.querySelector(".cat-sub-toggle");
+      const subTitle = subFrag.querySelector(".cat-sub-title");
+      const menuListWrap = subFrag.querySelector(".cat-menu-list");
+
+      subTitle.textContent = `${subName}（${menuStats.length}）`;
+      bindAccordionToggle(
+        subBtn,
+        menuListWrap,
+        subGroup,
+        openSubCategories,
+        `${mainName}::${subName}`
+      );
+
+      menuStats.forEach((stat) => {
+        const rowFrag = tplStatusMenuRow ? tplStatusMenuRow.content.cloneNode(true) : null;
+        if (!rowFrag) return;
+
+        const catEl = rowFrag.querySelector(".menu-category");
+        const titleEl = rowFrag.querySelector(".menu-title");
+        const metricsEl = rowFrag.querySelector(".status-menu-metrics");
+        const catLine = [stat.mainCategory, stat.subCategory].filter(Boolean).join(" / ");
+
+        if (catEl) {
+          catEl.textContent = catLine;
+          catEl.hidden = !catLine;
+        }
+        if (titleEl) titleEl.textContent = stat.label;
+        if (metricsEl) {
+          metricsEl.textContent = `合計 ${stat.totalQty}${stat.unit}（実施 ${stat.loggedDays}日）`;
+        }
+
+        menuListWrap.appendChild(rowFrag);
+      });
+
+      subContainer.appendChild(subFrag);
+    });
+
+    menuStatusListEl.appendChild(mainFrag);
   });
 }
 
