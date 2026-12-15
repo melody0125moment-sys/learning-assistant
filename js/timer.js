@@ -10,6 +10,9 @@ const historyListEl = document.getElementById("history-list");
 const historyMoreBtn = document.getElementById("history-more-btn");
 
 const INITIAL_VISIBLE_COUNT = 5;
+const TIMER_RETENTION_DAYS = 30;
+const TIMER_CLEANUP_LAST_RUN_KEY = "study_timer_last_cleanup_date";
+
 let isHistoryOpen = false;
 let showAllHistory = false;
 let hasTimerUserMutated = false;
@@ -67,6 +70,73 @@ function getRunningKey(dateStr) {
 
 function getSessionsKey(dateStr) {
   return `study_timer_sessions_${dateStr}`;
+}
+
+function parseDateStrToUtcMs(dateStr) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || "").trim());
+  if (!m) return null;
+  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+// JSTの「翌日 00:00:00.000」の UNIX タイムスタンプ（ms）を返す
+function getNextJstMidnightMs(ms) {
+  const jstDateStr = getJstDateStr(ms);
+  const baseUtcMs = parseDateStrToUtcMs(jstDateStr);
+  if (baseUtcMs === null) return ms + 24 * 60 * 60 * 1000;
+  // JST (UTC+9) の翌日 00:00 は UTC の翌日 15:00（= 当日 00:00 UTC - 9h + 24h）
+  return baseUtcMs - 9 * 60 * 60 * 1000 + 24 * 60 * 60 * 1000;
+}
+
+function extractTimerDateFromKey(key) {
+  const prefixes = [
+    "study_timer_sessions_",
+    "study_timer_total_",
+    "study_timer_running_"
+  ];
+  for (let i = 0; i < prefixes.length; i++) {
+    const p = prefixes[i];
+    if (key.startsWith(p)) {
+      const dateStr = key.slice(p.length);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        return { prefix: p, dateStr };
+      }
+    }
+  }
+  return null;
+}
+
+// 1か月（30日）より前の古い日次タイマーデータを削除して軽く保つ
+function cleanupExpiredTimerStorage(currentDateStr = getJstDateStr()) {
+  try {
+    const lastCleanup = localStorage.getItem(TIMER_CLEANUP_LAST_RUN_KEY);
+    if (lastCleanup === currentDateStr) return;
+
+    const currentUtcMs = parseDateStrToUtcMs(currentDateStr);
+    if (currentUtcMs === null) return;
+
+    const cutoffMs = currentUtcMs - TIMER_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+    const keysToRemove = [];
+
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key) continue;
+      const parsed = extractTimerDateFromKey(key);
+      if (!parsed) continue;
+
+      const keyUtcMs = parseDateStrToUtcMs(parsed.dateStr);
+      if (keyUtcMs !== null && keyUtcMs < cutoffMs) {
+        if (parsed.prefix === "study_timer_running_") {
+          const raw = localStorage.getItem(key);
+          const ts = Number(raw);
+          if (Number.isFinite(ts) && ts > 0) continue;
+        }
+        keysToRemove.push(key);
+      }
+    }
+
+    keysToRemove.forEach((k) => localStorage.removeItem(k));
+    localStorage.setItem(TIMER_CLEANUP_LAST_RUN_KEY, currentDateStr);
+  } catch (e) {}
 }
 
 function loadSessions(dateStr) {
@@ -226,17 +296,81 @@ function calcSessionMinutes(elapsedMs) {
   return Math.floor(safeMs / 60000);
 }
 
+// 深夜0:00（JST）をまたぐ場合、日ごとに分割して各日のセッション配列を作る
+function buildSplitSessionsByDate(startMs, endMs, baseIdPrefix) {
+  const safeStart = Math.max(0, Number(startMs) || 0);
+  const safeEnd = Math.max(safeStart, Number(endMs) || safeStart);
+  const segmentsByDate = new Map();
+
+  let cursor = safeStart;
+  let partIdx = 0;
+
+  while (cursor < safeEnd) {
+    const nextMidnight = getNextJstMidnightMs(cursor);
+    const segEnd = Math.min(safeEnd, nextMidnight);
+    const dateStr = getJstDateStr(cursor);
+    const elapsedMs = Math.max(0, segEnd - cursor);
+    const minutes = calcSessionMinutes(elapsedMs);
+
+    if (!segmentsByDate.has(dateStr)) {
+      segmentsByDate.set(dateStr, []);
+    }
+    segmentsByDate.get(dateStr).push({
+      id: `${baseIdPrefix}_p${partIdx}_${Math.random().toString(36).slice(2, 7)}`,
+      dateStr,
+      startMs: cursor,
+      endMs: segEnd,
+      minutes
+    });
+
+    cursor = segEnd;
+    partIdx += 1;
+  }
+
+  return segmentsByDate;
+}
+
+// 保存されている全日付から直近セッションを新しい順（endMs 降順）に集める
+function collectRecentSessions() {
+  const collected = [];
+  const seenIds = new Set();
+
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith("study_timer_sessions_")) continue;
+      const dateStr = key.replace("study_timer_sessions_", "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) continue;
+
+      const list = loadSessions(dateStr);
+      list.forEach((s) => {
+        if (!s || typeof s !== "object") return;
+        const uniqueKey = s.id ? String(s.id) : `${dateStr}_${s.startMs}_${s.endMs}`;
+        if (seenIds.has(uniqueKey)) return;
+        seenIds.add(uniqueKey);
+        collected.push({
+          ...s,
+          dateStr: s.dateStr || dateStr
+        });
+      });
+    }
+  } catch (e) {}
+
+  collected.sort((a, b) => Number(b.endMs || 0) - Number(a.endMs || 0));
+  return collected;
+}
+
 function renderHistory(dateStr) {
   if (!historyListEl || !historyMoreBtn) return;
 
-  // 新しい時刻（直近の終了時刻）から順に並べる
-  const sessions = loadSessions(dateStr).slice().sort((a, b) => Number(b.endMs || 0) - Number(a.endMs || 0));
+  // 日付を問わず、直近の終了時刻から順に並べる
+  const sessions = collectRecentSessions();
   historyListEl.innerHTML = "";
 
   if (sessions.length === 0) {
     const emptyEl = document.createElement("p");
     emptyEl.className = "history-empty";
-    emptyEl.textContent = "本日の計測履歴はまだありません。";
+    emptyEl.textContent = "計測履歴はまだありません。";
     historyListEl.appendChild(emptyEl);
     historyMoreBtn.hidden = true;
     return;
@@ -267,15 +401,17 @@ function renderHistory(dateStr) {
     delBtn.textContent = "削除";
     delBtn.addEventListener("click", () => {
       hasTimerUserMutated = true;
-      const currentSessions = loadSessions(dateStr);
+      const targetDate = session.dateStr || getJstDateStr(session.endMs) || dateStr;
+      const currentSessions = loadSessions(targetDate);
       const nextSessions = currentSessions.filter((item) => item.id !== session.id);
-      saveSessions(dateStr, nextSessions);
-      recalcAndSaveTotalMinutes(dateStr, nextSessions);
-      if (nextSessions.length <= INITIAL_VISIBLE_COUNT) {
+      saveSessions(targetDate, nextSessions);
+      recalcAndSaveTotalMinutes(targetDate, nextSessions);
+      const remainingAll = collectRecentSessions();
+      if (remainingAll.length <= INITIAL_VISIBLE_COUNT) {
         showAllHistory = false;
       }
       renderTimerUI();
-      syncTimerToSheet(dateStr, nextSessions);
+      syncTimerToSheet(targetDate, nextSessions);
     });
 
     li.appendChild(infoDiv);
@@ -293,6 +429,8 @@ function renderHistory(dateStr) {
 
 function renderTimerUI() {
   const dateStr = getJstDateStr();
+  cleanupExpiredTimerStorage(dateStr);
+
   try {
     sessionStorage.setItem("selected_log_date", dateStr);
   } catch (e) {}
@@ -333,22 +471,24 @@ toggleBtn.addEventListener("click", () => {
     renderTimerUI();
   } else {
     const endMs = Date.now();
-    const elapsedMs = Math.max(0, endMs - activeRunning.startMs);
-    const elapsedMins = calcSessionMinutes(elapsedMs);
-    const targetDateStr = activeRunning.dateStr || dateStr;
+    const runningStartMs = activeRunning.startMs;
+    const runningKeyDateStr = activeRunning.dateStr || dateStr;
+    const baseIdPrefix = `${runningStartMs}_${endMs}`;
 
-    const sessions = loadSessions(targetDateStr);
-    sessions.push({
-      id: `${activeRunning.startMs}_${endMs}_${Math.random().toString(36).slice(2, 7)}`,
-      startMs: activeRunning.startMs,
-      endMs: endMs,
-      minutes: elapsedMins
+    const splitMap = buildSplitSessionsByDate(runningStartMs, endMs, baseIdPrefix);
+    splitMap.forEach((newSegs, segDateStr) => {
+      const existing = loadSessions(segDateStr);
+      const updated = existing.concat(newSegs);
+      saveSessions(segDateStr, updated);
+      recalcAndSaveTotalMinutes(segDateStr, updated);
+      syncTimerToSheet(segDateStr, updated);
     });
-    saveSessions(targetDateStr, sessions);
-    recalcAndSaveTotalMinutes(targetDateStr, sessions);
-    saveRunningStart(targetDateStr, null);
+
+    saveRunningStart(runningKeyDateStr, null);
+    if (runningKeyDateStr !== dateStr) {
+      saveRunningStart(dateStr, null);
+    }
     renderTimerUI();
-    syncTimerToSheet(targetDateStr, sessions);
   }
 });
 
