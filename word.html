@@ -1,15 +1,19 @@
 <!DOCTYPE html>
 <html lang="ja">
+
 <head>
   <meta charset="UTF-8" />
   <title>単語メモ | 学習トラッカー</title>
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="css/common.css" />
   <link rel="stylesheet" href="css/word.css" />
+  <link rel="icon" type="image/png" href="./study.png">
+  <link rel="apple-touch-icon" href="./study.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 </head>
+
 <body>
-    <div id="header-placeholder"></div>
+  <div id="header-placeholder"></div>
   <header class="page-header">
     <h1 class="page-title">単語メモ</h1>
   </header>
@@ -31,7 +35,7 @@
           <input id="word-input" name="word" type="text" class="form-input" />
         </div>
 
-       <div class="form-row">
+        <div class="form-row">
           <label class="form-label" for="pos-input">品詞</label>
           <select id="pos-input" name="pos" class="form-input">
             <option value="">選択しない</option>
@@ -72,7 +76,8 @@
       <button id="btn-toggle-more" type="button" class="btn-toggle-more" hidden>もっと見る</button>
     </section>
   </main>
-   <script src="js/common.js"></script>
+  <script src="js/common.js"></script>
   <script src="js/word.js"></script>
 </body>
+
 </html>

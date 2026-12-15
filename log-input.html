@@ -7,10 +7,12 @@
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="css/common.css" />
   <link rel="stylesheet" href="css/log-input.css" />
+  <link rel="icon" type="image/png" href="./study.png">
+  <link rel="apple-touch-icon" href="./study.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="学習トラッカー">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="学習トラッカー">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 </head>
 
 <body>
@@ -19,12 +21,13 @@
   <div class="container">
     <div class="page-head">
       <a href="log-calendar.html" class="back-calendar-link">
-  <svg class="back-calendar-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-    <path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-  </svg>
-  <span>カレンダーへ</span>
-</a>
-<h1>学習記録</h1>
+        <svg class="back-calendar-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+          <path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+            stroke-linejoin="round" />
+        </svg>
+        <span>カレンダーへ</span>
+      </a>
+      <h1>学習記録</h1>
     </div>
 
     <div class="card card-time">
@@ -72,9 +75,9 @@
     </div>
 
     <button id="save-btn" type="button" class="btn-save">保存する</button>
-      <button id="clear-btn" type="button" class="btn-clear">内容をクリアする</button>
-      <a href="log-calendar.html" class="btn-back-calendar">カレンダーへ戻る</a>
-      <p id="status"></p>
+    <button id="clear-btn" type="button" class="btn-clear">内容をクリアする</button>
+    <a href="log-calendar.html" class="btn-back-calendar">カレンダーへ戻る</a>
+    <p id="status"></p>
   </div>
 
   <script src="js/common.js"></script>
