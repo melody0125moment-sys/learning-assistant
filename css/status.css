@@ -484,3 +484,60 @@ select.chart-menu-select {
   color: #4f775d;
   transition: transform 0.2s ease;
 }
+
+#period-summary [hidden] {
+  display: none !important;
+}
+
+.implemented-menus-block {
+  margin-top: 8px;
+}
+
+.detail-toggle-heading {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 2px;
+  background: transparent;
+  border: none;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #445249;
+  cursor: pointer;
+}
+
+.implemented-menus-block.is-open .detail-toggle-heading .cat-arrow {
+  transform: rotate(180deg);
+}
+#period-summary [hidden] {
+  display: none !important;
+}
+
+.implemented-menus-block {
+  margin-top: 8px;
+}
+
+.implemented-cat-tree .cat-main-group {
+  margin-bottom: 8px;
+}
+
+.implemented-cat-tree .cat-main-toggle {
+  padding: 10px 12px;
+  font-size: 0.9rem;
+}
+
+.implemented-cat-tree .cat-sub-container {
+  padding: 8px 8px 10px;
+  gap: 6px;
+}
+
+.implemented-cat-tree .cat-sub-toggle {
+  padding: 8px 10px;
+  font-size: 0.85rem;
+}
+
+.implemented-cat-tree .cat-menu-list {
+  padding: 6px 8px 8px;
+  gap: 6px;
+}
