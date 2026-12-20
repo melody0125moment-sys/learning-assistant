@@ -520,7 +520,7 @@ historyMoreBtn.addEventListener("click", () => {
 
 renderTimerUI();
 
-const THIRTY_MIN_MS = 30 * 60 * 1000;
+const THIRTY_MIN_MS = 5 * 1000;
 let focusTargetTime = null;
 let focusStartTime = null;
 let alarmIntervalId = null;
@@ -629,21 +629,24 @@ function update30mTimerState() {
 }
 
 if (btn30mTimer) {
-  btn30mTimer.addEventListener("click", () => {
-    ensureAudioContext();
+  btn30mTimer.addEventListener("click", async () => {
+    const ctx = ensureAudioContext();
+    if (ctx && ctx.state === "suspended") {
+      try {
+        await ctx.resume();
+      } catch (e) {}
+    }
     stopAlarmLoop();
 
-    const toggleBtnEl = document.getElementById("timer-toggle-btn");
-    if (toggleBtnEl && toggleBtnEl.classList.contains("is-start")) {
-      toggleBtnEl.click();
+    if (toggleBtn && toggleBtn.classList.contains("is-start")) {
+      toggleBtn.click();
     }
 
     const now = Date.now();
     focusStartTime = now;
     focusTargetTime = now + THIRTY_MIN_MS;
-    if (btn30mTimer) {
-      btn30mTimer.hidden = true;
-    }
+
+    btn30mTimer.hidden = true;
     if (activeLabel30m) {
       activeLabel30m.hidden = false;
     }
