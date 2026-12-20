@@ -520,7 +520,7 @@ historyMoreBtn.addEventListener("click", () => {
 
 renderTimerUI();
 
-const THIRTY_MIN_MS = 5 * 1000;
+const THIRTY_MIN_MS = 30 * 60 * 1000;
 let focusTargetTime = null;
 let focusStartTime = null;
 let alarmIntervalId = null;
