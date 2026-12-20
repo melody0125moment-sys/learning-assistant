@@ -3,6 +3,7 @@ let counts = {};
 let extraItems = [];
 let loadRequestId = 0;
 let hasLogUserMutated = false;
+let cloudMeasuredMinutes = null;
 
 const dateEl = document.getElementById("log-date");
 const hoursEl = document.getElementById("study-hours");
@@ -22,7 +23,7 @@ function formatHoursMinutes(totalMinutes) {
   return `${h}時間${m}分`;
 }
 
-function getMeasuredMinutesForDate(dateStr) {
+function getLocalMeasuredMinutesForDate(dateStr) {
   if (!dateStr) return 0;
   try {
     const raw = localStorage.getItem(`study_timer_total_${dateStr}`);
@@ -30,6 +31,15 @@ function getMeasuredMinutesForDate(dateStr) {
   } catch (e) {
     return 0;
   }
+}
+
+function getMeasuredMinutesForDate(dateStr) {
+  const localMins = getLocalMeasuredMinutesForDate(dateStr);
+  if (localMins > 0) return localMins;
+  if (cloudMeasuredMinutes !== null && cloudMeasuredMinutes !== undefined) {
+    return Math.max(0, Math.floor(Number(cloudMeasuredMinutes) || 0));
+  }
+  return localMins;
 }
 
 function renderTimerSummary(dateStr) {
@@ -45,6 +55,8 @@ if (applyTimerBtn) {
     const dateStr = dateEl ? dateEl.value : "";
     if (!dateStr) return;
 
+    hasLogUserMutated = true;
+
     const mins = getMeasuredMinutesForDate(dateStr);
     const h = Math.min(15, Math.floor(mins / 60));
     const m = mins % 60;
@@ -55,6 +67,18 @@ if (applyTimerBtn) {
     if (minsEl) {
       minsEl.value = String(m);
     }
+  });
+}
+
+if (hoursEl) {
+  hoursEl.addEventListener("change", () => {
+    hasLogUserMutated = true;
+  });
+}
+
+if (minsEl) {
+  minsEl.addEventListener("change", () => {
+    hasLogUserMutated = true;
   });
 }
 
@@ -79,9 +103,9 @@ function resetToMenuSet(menuList) {
     counts[item.id] = 0;
   });
   extraItems = [];
-  hoursEl.value = "0";
-  minsEl.value = "0";
-  freeMemoEl.value = "";
+  if (hoursEl) hoursEl.value = "0";
+  if (minsEl) minsEl.value = "0";
+  if (freeMemoEl) freeMemoEl.value = "";
 }
 
 function syncOverflowItems() {
@@ -294,10 +318,11 @@ async function getLatestMenusForNewDate() {
 async function loadRecord(dateStr) {
   const reqId = ++loadRequestId;
   hasLogUserMutated = false;
+  cloudMeasuredMinutes = null;
   try {
     sessionStorage.setItem("selected_log_date", dateStr);
   } catch (e) {}
-const localMenus = loadLocalMenus();
+  const localMenus = loadLocalMenus();
   resetToMenuSet(localMenus);
   renderTimerSummary(dateStr);
 
@@ -315,9 +340,9 @@ const localMenus = loadLocalMenus();
             counts[item.id] = 0;
           });
         }
-        if (cachedState.hours !== undefined) hoursEl.value = String(cachedState.hours);
-        if (cachedState.mins !== undefined) minsEl.value = String(cachedState.mins);
-        if (cachedState.memo !== undefined) freeMemoEl.value = String(cachedState.memo);
+        if (cachedState.hours !== undefined && hoursEl) hoursEl.value = String(cachedState.hours);
+        if (cachedState.mins !== undefined && minsEl) minsEl.value = String(cachedState.mins);
+        if (cachedState.memo !== undefined && freeMemoEl) freeMemoEl.value = String(cachedState.memo);
 
         if (cachedState.counts && typeof cachedState.counts === "object") {
           const idToLabel = new Map(
@@ -367,13 +392,21 @@ const localMenus = loadLocalMenus();
 
   statusEl.textContent = `${dateStr} の記録を確認中...`;
 
- try {
+  try {
     const [sheetMenus, recordJson] = await Promise.all([
       fetchMenusFromSheet(),
       fetch(`${GAS_URL}?date=${encodeURIComponent(dateStr)}`).then((r) => r.json())
     ]);
 
-    if (reqId !== loadRequestId || dateEl.value !== dateStr || hasLogUserMutated) return;
+    if (reqId !== loadRequestId || dateEl.value !== dateStr) return;
+
+    const json = recordJson;
+    if (json && json.ok && json.record) {
+      cloudMeasuredMinutes = Math.max(0, Number(json.record.minutes || 0));
+      renderTimerSummary(dateStr);
+    }
+
+    if (hasLogUserMutated) return;
 
     let latestMenus = localMenus;
     if (sheetMenus && sheetMenus.length > 0) {
@@ -385,12 +418,11 @@ const localMenus = loadLocalMenus();
 
     resetToMenuSet(latestMenus);
 
-    const json = recordJson;
     if (json && json.ok && json.record) {
       const totalMin = Math.max(0, Number(json.record.minutes || 0));
-      hoursEl.value = String(Math.floor(totalMin / 60));
-      minsEl.value = String(totalMin % 60);
-      freeMemoEl.value = json.record.memo || "";
+      if (hoursEl) hoursEl.value = String(Math.floor(totalMin / 60));
+      if (minsEl) minsEl.value = String(totalMin % 60);
+      if (freeMemoEl) freeMemoEl.value = json.record.memo || "";
 
       if (json.record.state) {
         if (Array.isArray(json.record.state.menus)) {
@@ -457,7 +489,6 @@ const localMenus = loadLocalMenus();
     statusEl.textContent = "読み込みに失敗しましたが、ローカルの項目で入力できます。";
   }
 }
-    
 
 saveBtn.addEventListener("click", async () => {
   const dateVal = dateEl.value;
@@ -514,6 +545,8 @@ saveBtn.addEventListener("click", async () => {
 
 clearBtn.addEventListener("click", () => {
   loadRequestId++;
+  hasLogUserMutated = false;
+  cloudMeasuredMinutes = null;
   const dateVal = dateEl.value;
   resetToMenuSet(loadLocalMenus());
   renderAll();
