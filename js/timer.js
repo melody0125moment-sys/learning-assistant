@@ -13,6 +13,7 @@ const INITIAL_VISIBLE_COUNT = 5;
 const TIMER_RETENTION_DAYS = 30;
 const TIMER_CLEANUP_LAST_RUN_KEY = "study_timer_last_cleanup_date";
 const TIMER_SYNC_QUEUE_KEY = "study_timer_sync_queue_v1";
+const TIMER_DELETED_IDS_KEY = "study_timer_deleted_ids_v1";
 
 let isHistoryOpen = false;
 let showAllHistory = false;
@@ -141,6 +142,52 @@ function cleanupExpiredTimerStorage(currentDateStr = getJstDateStr()) {
   } catch (e) {}
 }
 
+function loadDeletedIdsMap() {
+  try {
+    const raw = localStorage.getItem(TIMER_DELETED_IDS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveDeletedIdsMap(mapObj) {
+  try {
+    localStorage.setItem(TIMER_DELETED_IDS_KEY, JSON.stringify(mapObj));
+  } catch (e) {}
+}
+
+function markSessionDeleted(sessionId) {
+  if (!sessionId) return;
+  const mapObj = loadDeletedIdsMap();
+  mapObj[String(sessionId)] = Date.now();
+  saveDeletedIdsMap(mapObj);
+}
+
+function unmarkSessionDeleted(sessionId) {
+  if (!sessionId) return;
+  const mapObj = loadDeletedIdsMap();
+  if (Object.prototype.hasOwnProperty.call(mapObj, String(sessionId))) {
+    delete mapObj[String(sessionId)];
+    saveDeletedIdsMap(mapObj);
+  }
+}
+
+function isSessionRecentlyDeleted(sessionId, maxAgeMs = 10 * 60 * 1000) {
+  if (!sessionId) return false;
+  const mapObj = loadDeletedIdsMap();
+  const ts = Number(mapObj[String(sessionId)] || 0);
+  if (!ts) return false;
+  if (Date.now() - ts > maxAgeMs) {
+    delete mapObj[String(sessionId)];
+    saveDeletedIdsMap(mapObj);
+    return false;
+  }
+  return true;
+}
+
 function loadSessions(dateStr) {
   if (!dateStr) return [];
   try {
@@ -187,13 +234,33 @@ function saveSyncQueue(queue) {
 
 function enqueueTimerSync(dateStr, sessions, options = {}) {
   if (!dateStr) return;
-  const queue = loadSyncQueue().filter((item) => item && item.date !== dateStr);
-  queue.push({
+  const queue = loadSyncQueue();
+  const existingIdx = queue.findIndex((item) => item && item.date === dateStr);
+  const prevDeleteIds =
+    existingIdx >= 0 && Array.isArray(queue[existingIdx].deleteSessionIds)
+      ? queue[existingIdx].deleteSessionIds
+      : [];
+  const nextDeleteIds = Array.from(
+    new Set(
+      prevDeleteIds.concat(
+        Array.isArray(options.deleteSessionIds) ? options.deleteSessionIds.map(String) : []
+      )
+    )
+  );
+
+  const nextEntry = {
     date: dateStr,
     sessions: Array.isArray(sessions) ? sessions : [],
+    deleteSessionIds: nextDeleteIds,
     allowEmpty: Boolean(options.allowEmpty),
     queuedAt: Date.now()
-  });
+  };
+
+  if (existingIdx >= 0) {
+    queue[existingIdx] = nextEntry;
+  } else {
+    queue.push(nextEntry);
+  }
   saveSyncQueue(queue);
 }
 
@@ -213,9 +280,10 @@ async function flushTimerSyncQueue() {
       const entry = queue[i];
       if (!entry || !entry.date) continue;
       const sessions = Array.isArray(entry.sessions) ? entry.sessions : [];
+      const deleteSessionIds = Array.isArray(entry.deleteSessionIds) ? entry.deleteSessionIds : [];
 
-      // 意図的な削除（allowEmpty: true）以外は、空配列でクラウドを上書きしない
-      if (sessions.length === 0 && !entry.allowEmpty) {
+      // 意図的な削除（allowEmpty: true または deleteSessionIds あり）以外は、空配列でクラウドを上書きしない
+      if (sessions.length === 0 && !entry.allowEmpty && deleteSessionIds.length === 0) {
         continue;
       }
 
@@ -227,7 +295,9 @@ async function flushTimerSyncQueue() {
           body: JSON.stringify({
             action: "saveTimer",
             date: entry.date,
-            sessions: sessions
+            sessions: sessions,
+            deleteSessionIds: deleteSessionIds,
+            allowEmpty: Boolean(entry.allowEmpty)
           })
         });
       } catch (e) {
@@ -245,7 +315,8 @@ async function syncTimerToSheet(dateStr, sessions, options = {}) {
     return;
   }
   const safeSessions = Array.isArray(sessions) ? sessions : [];
-  if (safeSessions.length === 0 && !options.allowEmpty) {
+  const deleteSessionIds = Array.isArray(options.deleteSessionIds) ? options.deleteSessionIds : [];
+  if (safeSessions.length === 0 && !options.allowEmpty && deleteSessionIds.length === 0) {
     return;
   }
   enqueueTimerSync(dateStr, safeSessions, options);
@@ -257,11 +328,13 @@ function mergeSessionLists(remoteSessions, localSessions) {
   (Array.isArray(remoteSessions) ? remoteSessions : []).forEach((s) => {
     if (!s || typeof s !== "object") return;
     const key = s.id ? String(s.id) : `${s.dateStr || ""}_${s.startMs}_${s.endMs}`;
+    if (s.id && isSessionRecentlyDeleted(s.id)) return;
     mergedMap.set(key, s);
   });
   (Array.isArray(localSessions) ? localSessions : []).forEach((s) => {
     if (!s || typeof s !== "object") return;
     const key = s.id ? String(s.id) : `${s.dateStr || ""}_${s.startMs}_${s.endMs}`;
+    if (s.id && isSessionRecentlyDeleted(s.id)) return;
     mergedMap.set(key, s);
   });
   return Array.from(mergedMap.values()).sort(
@@ -477,6 +550,9 @@ function renderHistory(dateStr) {
     delBtn.addEventListener("click", () => {
       hasTimerUserMutated = true;
       const targetDate = session.dateStr || getJstDateStr(session.endMs) || dateStr;
+      if (session.id) {
+        markSessionDeleted(session.id);
+      }
       const currentSessions = loadSessions(targetDate);
       const nextSessions = currentSessions.filter((item) => item.id !== session.id);
       saveSessions(targetDate, nextSessions);
@@ -486,7 +562,10 @@ function renderHistory(dateStr) {
         showAllHistory = false;
       }
       renderTimerUI();
-      syncTimerToSheet(targetDate, nextSessions, { allowEmpty: true });
+      syncTimerToSheet(targetDate, nextSessions, {
+        allowEmpty: nextSessions.length === 0,
+        deleteSessionIds: session.id ? [String(session.id)] : []
+      });
     });
 
     li.appendChild(infoDiv);
@@ -552,6 +631,9 @@ toggleBtn.addEventListener("click", () => {
 
     const splitMap = buildSplitSessionsByDate(runningStartMs, endMs, baseIdPrefix);
     splitMap.forEach((newSegs, segDateStr) => {
+      newSegs.forEach((s) => {
+        if (s && s.id) unmarkSessionDeleted(s.id);
+      });
       const existing = loadSessions(segDateStr);
       const updated = mergeSessionLists(existing, newSegs);
       saveSessions(segDateStr, updated);
