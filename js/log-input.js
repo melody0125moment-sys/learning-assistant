@@ -74,10 +74,22 @@ if (hoursEl) {
   hoursEl.addEventListener("change", () => {
     hasLogUserMutated = true;
   });
+  hoursEl.addEventListener("input", () => {
+    hasLogUserMutated = true;
+  });
 }
 
 if (minsEl) {
   minsEl.addEventListener("change", () => {
+    hasLogUserMutated = true;
+  });
+  minsEl.addEventListener("input", () => {
+    hasLogUserMutated = true;
+  });
+}
+
+if (freeMemoEl) {
+  freeMemoEl.addEventListener("input", () => {
     hasLogUserMutated = true;
   });
 }
@@ -380,12 +392,21 @@ async function loadRecord(dateStr) {
     renderAll();
   } else {
     updateSaveButtonLabel(false);
-    priorityListEl.innerHTML = '<p class="empty-msg">読み込み中...</p>';
-    extraListEl.innerHTML = '<p class="empty-msg">読み込み中...</p>';
+    // その日初めて開くときはキャッシュが無いが、メニュー自体は
+    // ローカルに保存されている。シートの応答を待たずにまず表示し、
+    // 応答が返ってきたら最新状態に差し替える。待ってしまうと、
+    // GASの初回アクセスが遅い日に「読み込み中...」のままになる。
+    if (activeMenus.length > 0) {
+      renderAll();
+    } else {
+      priorityListEl.innerHTML = '<p class="empty-msg">読み込み中...</p>';
+      extraListEl.innerHTML = '<p class="empty-msg">読み込み中...</p>';
+    }
   }
 
   const hasGas = GAS_URL && !GAS_URL.includes("ここにGAS");
   if (!hasGas) {
+    renderAll();
     statusEl.textContent = `${dateStr} の記録を表示しています。`;
     return;
   }
@@ -393,9 +414,13 @@ async function loadRecord(dateStr) {
   statusEl.textContent = `${dateStr} の記録を確認中...`;
 
   try {
+    const recordFetch =
+      typeof fetchWithTimeout === "function"
+        ? fetchWithTimeout(`${GAS_URL}?date=${encodeURIComponent(dateStr)}`)
+        : fetch(`${GAS_URL}?date=${encodeURIComponent(dateStr)}`);
     const [sheetMenus, recordJson] = await Promise.all([
       fetchMenusFromSheet(),
-      fetch(`${GAS_URL}?date=${encodeURIComponent(dateStr)}`).then((r) => r.json())
+      recordFetch.then((r) => r.json())
     ]);
 
     if (reqId !== loadRequestId || dateEl.value !== dateStr) return;
@@ -406,7 +431,10 @@ async function loadRecord(dateStr) {
       renderTimerSummary(dateStr);
     }
 
-    if (hasLogUserMutated) return;
+    if (hasLogUserMutated) {
+      statusEl.textContent = "入力中のため、シートの記録では上書きしていません。";
+      return;
+    }
 
     let latestMenus = localMenus;
     if (sheetMenus && sheetMenus.length > 0) {
@@ -485,7 +513,8 @@ async function loadRecord(dateStr) {
       statusEl.textContent = `${dateStr} は新規入力です。`;
     }
   } catch (err) {
-    renderAll();
+    if (reqId !== loadRequestId || dateEl.value !== dateStr) return;
+    if (!hasLogUserMutated) renderAll();
     statusEl.textContent = "読み込みに失敗しましたが、ローカルの項目で入力できます。";
   }
 }
@@ -587,11 +616,44 @@ let savedDate = null;
 try {
   savedDate = sessionStorage.getItem("selected_log_date");
 } catch (e) {}
-const now = new Date();
-const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+function getTodayStr() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+const today = getTodayStr();
+// 前日に選んだ日付が残っていると、その日初めて開いたときに
+// 前日の記録を表示してしまう。過去の日付が残っていたら今日にする。
+// 過去の記録を見たい場合はカレンダーから日付指定で開ける。
 const initialDate =
   paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate)
     ? paramDate
-    : (savedDate && /^\d{4}-\d{2}-\d{2}$/.test(savedDate) ? savedDate : today);
+    : (savedDate && /^\d{4}-\d{2}-\d{2}$/.test(savedDate) && savedDate >= today
+        ? savedDate
+        : today);
 dateEl.value = initialDate;
 loadRecord(initialDate);
+
+// アプリを閉じずに日付が変わった場合（スマホで翌日にそのまま開いた場合など）は、
+// タスクキルしなくても今日の記録に切り替える。過去の日付を意図して
+// 見ている場合や、入力途中の場合は勝手に切り替えない。
+let lastKnownToday = today;
+function checkDateRollover() {
+  const currentToday = getTodayStr();
+  if (currentToday === lastKnownToday) return;
+  const wasShowingToday = dateEl.value === lastKnownToday;
+  lastKnownToday = currentToday;
+  if (!wasShowingToday) return;
+  if (hasLogUserMutated) {
+    statusEl.textContent = "日付が変わりました。入力内容を確認してから日付を切り替えてください。";
+    return;
+  }
+  dateEl.value = currentToday;
+  loadRecord(currentToday);
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) checkDateRollover();
+});
+window.addEventListener("pageshow", checkDateRollover);
+window.addEventListener("focus", checkDateRollover);
