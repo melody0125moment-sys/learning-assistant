@@ -214,7 +214,7 @@ formImpBtn.addEventListener("click", () => {
   updateFormImpButton();
 });
 
-function attachSmoothLongPress(row, initialIndex) {
+function attachSmoothLongPress(row, handle, initialIndex) {
   let holdTimer = null;
   let dragging = false;
   let startY = 0;
@@ -225,6 +225,8 @@ function attachSmoothLongPress(row, initialIndex) {
   let stepHeight = 0;
   let rafId = null;
   let pendingY = null;
+  let holdStartY = null;
+  let latestY = null;
 
   const getClientY = (e) => {
     if (e.touches && e.touches.length > 0) return e.touches[0].clientY;
@@ -236,7 +238,7 @@ function attachSmoothLongPress(row, initialIndex) {
     const rows = Array.from(listEl.querySelectorAll(".menu-row"));
     rows.forEach((r, i) => {
       if (i === fromIndex) {
-        r.style.transform = `translate3d(0, ${currentOffsetY}px, 0) scale(1.015)`;
+        r.style.transform = `translate3d(0, ${currentOffsetY}px, 0) scale(1.02)`;
         return;
       }
       r.classList.add("is-shifting");
@@ -272,50 +274,60 @@ function attachSmoothLongPress(row, initialIndex) {
   // ドラッグ中は毎フレーム回し、指が画面の上端・下端に近い間は
   // ページを自動でスクロールさせる。指を止めたままでも、スクロール分が
   // updateDragPosition に反映されて移動先が進んでいく。
+  // スマホでは指がカードの真ん中あたりにあることが多く、画面の端ぴったり
+  // まで指を持っていくのは不自然なので、判定範囲は広めに取る。
+  // また、スマホのブラウザのツールバーで見えている高さが変わるため、
+  // visualViewport の高さも使う。
   const dragFrame = () => {
     rafId = null;
     if (!dragging || pendingY === null) return;
 
-    const edgeSize = 80;
-    const maxScrollSpeed = 14;
+    const topEdgeSize = 110;
+    const bottomEdgeSize = 120;
+    const maxScrollSpeed = 12;
+    const visualHeight =
+      window.visualViewport && window.visualViewport.height
+        ? window.visualViewport.height
+        : window.innerHeight;
+    const viewportHeight = Math.min(window.innerHeight, visualHeight);
     let scrollDelta = 0;
 
-    if (pendingY < edgeSize) {
-      scrollDelta = -Math.ceil(((edgeSize - pendingY) / edgeSize) * maxScrollSpeed);
-    } else if (pendingY > window.innerHeight - edgeSize) {
+    if (pendingY < topEdgeSize) {
+      scrollDelta = -Math.ceil(
+        ((topEdgeSize - pendingY) / topEdgeSize) * maxScrollSpeed
+      );
+    } else if (pendingY > viewportHeight - bottomEdgeSize) {
       scrollDelta = Math.ceil(
-        ((pendingY - (window.innerHeight - edgeSize)) / edgeSize) * maxScrollSpeed
+        ((pendingY - (viewportHeight - bottomEdgeSize)) / bottomEdgeSize) *
+          maxScrollSpeed
       );
     }
 
     if (scrollDelta !== 0) {
-      window.scrollBy(0, scrollDelta);
+      const scroller = document.scrollingElement || document.documentElement;
+      scroller.scrollTop += scrollDelta;
     }
 
     updateDragPosition();
     rafId = requestAnimationFrame(dragFrame);
   };
 
-  const onPointerMove = (e) => {
+  const onDragMove = (e) => {
     if (!dragging) return;
     e.preventDefault();
     pendingY = getClientY(e);
   };
 
-  const cleanupListeners = () => {
-    window.removeEventListener("mousemove", onPointerMove);
-    window.removeEventListener("touchmove", onPointerMove);
-    window.removeEventListener("mouseup", onPointerUp);
-    window.removeEventListener("touchend", onPointerUp);
-    window.removeEventListener("touchcancel", onPointerUp);
+  const cleanupDragListeners = () => {
+    window.removeEventListener("mousemove", onDragMove);
+    window.removeEventListener("touchmove", onDragMove);
+    window.removeEventListener("mouseup", onDragEnd);
+    window.removeEventListener("touchend", onDragEnd);
+    window.removeEventListener("touchcancel", onDragCancel);
   };
 
-  const onPointerUp = () => {
-    if (holdTimer) {
-      clearTimeout(holdTimer);
-      holdTimer = null;
-    }
-    cleanupListeners();
+  const finishDrag = (commit) => {
+    cleanupDragListeners();
 
     if (rafId) {
       cancelAnimationFrame(rafId);
@@ -323,8 +335,10 @@ function attachSmoothLongPress(row, initialIndex) {
     }
 
     if (!dragging) return;
-    // 指を離す直前の移動がまだフレームに反映されていない場合に備える
-    updateDragPosition();
+    if (commit) {
+      // 指を離す直前の移動がまだフレームに反映されていない場合に備える
+      updateDragPosition();
+    }
     dragging = false;
 
     const rows = Array.from(listEl.querySelectorAll(".menu-row"));
@@ -333,7 +347,7 @@ function attachSmoothLongPress(row, initialIndex) {
       r.style.transform = "";
     });
 
-    if (targetIndex !== fromIndex) {
+    if (commit && targetIndex !== fromIndex) {
       hasUserMutated = true;
       const moved = menus.splice(fromIndex, 1)[0];
       menus.splice(targetIndex, 0, moved);
@@ -342,52 +356,103 @@ function attachSmoothLongPress(row, initialIndex) {
     }
   };
 
+  const onDragEnd = () => finishDrag(true);
+  // ブラウザ側にスクロール操作を取られた場合などは、途中の位置で
+  // 確定させず、元の並びのまま戻す。
+  const onDragCancel = () => finishDrag(false);
+
+  const startDrag = (y) => {
+    const rows = Array.from(listEl.querySelectorAll(".menu-row"));
+    const rect = row.getBoundingClientRect();
+    const gap = 10;
+    stepHeight = rect.height + gap;
+    fromIndex = rows.indexOf(row);
+    targetIndex = fromIndex;
+    startY = y;
+    startScrollY = window.scrollY;
+    currentOffsetY = 0;
+    pendingY = y;
+    dragging = true;
+
+    row.classList.add("is-dragging");
+    if (navigator.vibrate) navigator.vibrate(10);
+    window.addEventListener("mousemove", onDragMove, { passive: false });
+    window.addEventListener("touchmove", onDragMove, { passive: false });
+    window.addEventListener("mouseup", onDragEnd);
+    window.addEventListener("touchend", onDragEnd);
+    window.addEventListener("touchcancel", onDragCancel);
+    if (!rafId) {
+      rafId = requestAnimationFrame(dragFrame);
+    }
+  };
+
+  const cleanupHoldListeners = () => {
+    window.removeEventListener("mousemove", onHoldMove);
+    window.removeEventListener("touchmove", onHoldMove);
+    window.removeEventListener("mouseup", cancelHold);
+    window.removeEventListener("touchend", cancelHold);
+    window.removeEventListener("touchcancel", cancelHold);
+  };
+
+  const cancelHold = () => {
+    if (holdTimer) {
+      clearTimeout(holdTimer);
+      holdTimer = null;
+    }
+    cleanupHoldListeners();
+  };
+
+  // 長押しが成立する前に指が動いたら、スクロールしたい操作とみなして
+  // ドラッグ開始を取り消す。これをしないと、スクロール中にドラッグが
+  // 始まってしまったり、ブラウザに操作を取られて途中で切れたりする。
+  const onHoldMove = (e) => {
+    latestY = getClientY(e);
+    if (holdStartY !== null && Math.abs(latestY - holdStartY) > 10) {
+      cancelHold();
+    }
+  };
+
   const onPointerDown = (e) => {
+    if (menus.length <= 1 || dragging || holdTimer) return;
+    if (e.target.closest(".menu-drag-handle")) return;
     if (e.target.closest("button, input, textarea, select, a, label")) return;
-    if (menus.length <= 1) return;
 
-    const y = getClientY(e);
+    holdStartY = getClientY(e);
+    latestY = holdStartY;
+    window.addEventListener("mousemove", onHoldMove, { passive: true });
+    window.addEventListener("touchmove", onHoldMove, { passive: true });
+    window.addEventListener("mouseup", cancelHold);
+    window.addEventListener("touchend", cancelHold);
+    window.addEventListener("touchcancel", cancelHold);
+
     holdTimer = setTimeout(() => {
-      const rows = Array.from(listEl.querySelectorAll(".menu-row"));
-      const rect = row.getBoundingClientRect();
-      const gap = 10;
-      stepHeight = rect.height + gap;
-      fromIndex = rows.indexOf(row);
-      targetIndex = fromIndex;
-      startY = y;
-      startScrollY = window.scrollY;
-      currentOffsetY = 0;
-      pendingY = y;
-      dragging = true;
+      holdTimer = null;
+      cleanupHoldListeners();
+      // 長押し中に少しずれていた分でカードが跳ねないよう、
+      // 最新の指の位置をドラッグ開始位置にする。
+      startDrag(latestY === null ? holdStartY : latestY);
+    }, 240);
+  };
 
-      row.classList.add("is-dragging");
-      window.addEventListener("mousemove", onPointerMove, { passive: false });
-      window.addEventListener("touchmove", onPointerMove, { passive: false });
-      window.addEventListener("mouseup", onPointerUp);
-      window.addEventListener("touchend", onPointerUp);
-      window.addEventListener("touchcancel", onPointerUp);
-      if (!rafId) {
-        rafId = requestAnimationFrame(dragFrame);
-      }
-    }, 280);
+  // 左端のハンドルは長押しなしですぐドラッグできる。CSSで
+  // touch-action: none にしてあるため、スマホでもブラウザの
+  // スクロール操作と競合しない。
+  const onHandleDown = (e) => {
+    if (menus.length <= 1 || dragging) return;
+    e.preventDefault();
+    e.stopPropagation();
+    cancelHold();
+    startDrag(getClientY(e));
   };
 
   row.addEventListener("mousedown", onPointerDown);
   row.addEventListener("touchstart", onPointerDown, { passive: true });
-  row.addEventListener("mouseup", () => {
-    if (!dragging && holdTimer) {
-      clearTimeout(holdTimer);
-      holdTimer = null;
-      cleanupListeners();
-    }
-  });
-  row.addEventListener("touchend", () => {
-    if (!dragging && holdTimer) {
-      clearTimeout(holdTimer);
-      holdTimer = null;
-      cleanupListeners();
-    }
-  });
+  // 長押し時の文字選択メニューやコールアウトで操作が切れないようにする
+  row.addEventListener("contextmenu", (e) => e.preventDefault());
+  if (handle) {
+    handle.addEventListener("mousedown", onHandleDown);
+    handle.addEventListener("touchstart", onHandleDown, { passive: false });
+  }
 }
 
 function render() {
@@ -624,14 +689,21 @@ function render() {
       actions.appendChild(delBtn);
     }
 
+    const dragHandle = document.createElement("span");
+    dragHandle.className = "menu-drag-handle";
+    dragHandle.setAttribute("aria-label", "ドラッグして並び替え");
+    dragHandle.title = "ドラッグして並び替え";
+    dragHandle.innerHTML = '<i class="fa-solid fa-grip-vertical" aria-hidden="true"></i>';
+
     const leftGroup = document.createElement("div");
     leftGroup.className = "menu-left-group";
     leftGroup.appendChild(indicator);
     leftGroup.appendChild(info);
 
+    row.appendChild(dragHandle);
     row.appendChild(leftGroup);
     row.appendChild(actions);
-    attachSmoothLongPress(row, idx);
+    attachSmoothLongPress(row, dragHandle, idx);
     listEl.appendChild(row);
   });
 }
