@@ -218,6 +218,7 @@ function attachSmoothLongPress(row, initialIndex) {
   let holdTimer = null;
   let dragging = false;
   let startY = 0;
+  let startScrollY = 0;
   let currentOffsetY = 0;
   let fromIndex = initialIndex;
   let targetIndex = initialIndex;
@@ -249,23 +250,56 @@ function attachSmoothLongPress(row, initialIndex) {
     });
   };
 
-  const updateFrame = () => {
+  const updateDragPosition = () => {
+    if (!dragging || pendingY === null) return;
+
+    // 指の移動分に、ドラッグ開始後にページがスクロールした分を足す。
+    // これがないと、画面端で自動スクロールしても移動先が画面内までに
+    // 限られてしまう。
+    const nextOffsetY = pendingY - startY + (window.scrollY - startScrollY);
+    const shiftedSteps = Math.round(nextOffsetY / stepHeight);
+    const nextTargetIndex = Math.max(
+      0,
+      Math.min(menus.length - 1, fromIndex + shiftedSteps)
+    );
+
+    if (nextOffsetY === currentOffsetY && nextTargetIndex === targetIndex) return;
+    currentOffsetY = nextOffsetY;
+    targetIndex = nextTargetIndex;
+    applyVisualPositions();
+  };
+
+  // ドラッグ中は毎フレーム回し、指が画面の上端・下端に近い間は
+  // ページを自動でスクロールさせる。指を止めたままでも、スクロール分が
+  // updateDragPosition に反映されて移動先が進んでいく。
+  const dragFrame = () => {
     rafId = null;
     if (!dragging || pendingY === null) return;
 
-    currentOffsetY = pendingY - startY;
-    const shiftedSteps = Math.round(currentOffsetY / stepHeight);
-    targetIndex = Math.max(0, Math.min(menus.length - 1, fromIndex + shiftedSteps));
-    applyVisualPositions();
+    const edgeSize = 80;
+    const maxScrollSpeed = 14;
+    let scrollDelta = 0;
+
+    if (pendingY < edgeSize) {
+      scrollDelta = -Math.ceil(((edgeSize - pendingY) / edgeSize) * maxScrollSpeed);
+    } else if (pendingY > window.innerHeight - edgeSize) {
+      scrollDelta = Math.ceil(
+        ((pendingY - (window.innerHeight - edgeSize)) / edgeSize) * maxScrollSpeed
+      );
+    }
+
+    if (scrollDelta !== 0) {
+      window.scrollBy(0, scrollDelta);
+    }
+
+    updateDragPosition();
+    rafId = requestAnimationFrame(dragFrame);
   };
 
   const onPointerMove = (e) => {
     if (!dragging) return;
     e.preventDefault();
     pendingY = getClientY(e);
-    if (!rafId) {
-      rafId = requestAnimationFrame(updateFrame);
-    }
   };
 
   const cleanupListeners = () => {
@@ -273,6 +307,7 @@ function attachSmoothLongPress(row, initialIndex) {
     window.removeEventListener("touchmove", onPointerMove);
     window.removeEventListener("mouseup", onPointerUp);
     window.removeEventListener("touchend", onPointerUp);
+    window.removeEventListener("touchcancel", onPointerUp);
   };
 
   const onPointerUp = () => {
@@ -288,6 +323,8 @@ function attachSmoothLongPress(row, initialIndex) {
     }
 
     if (!dragging) return;
+    // 指を離す直前の移動がまだフレームに反映されていない場合に備える
+    updateDragPosition();
     dragging = false;
 
     const rows = Array.from(listEl.querySelectorAll(".menu-row"));
@@ -318,6 +355,7 @@ function attachSmoothLongPress(row, initialIndex) {
       fromIndex = rows.indexOf(row);
       targetIndex = fromIndex;
       startY = y;
+      startScrollY = window.scrollY;
       currentOffsetY = 0;
       pendingY = y;
       dragging = true;
@@ -327,6 +365,10 @@ function attachSmoothLongPress(row, initialIndex) {
       window.addEventListener("touchmove", onPointerMove, { passive: false });
       window.addEventListener("mouseup", onPointerUp);
       window.addEventListener("touchend", onPointerUp);
+      window.addEventListener("touchcancel", onPointerUp);
+      if (!rafId) {
+        rafId = requestAnimationFrame(dragFrame);
+      }
     }, 280);
   };
 
