@@ -10,8 +10,9 @@
     }
 
     const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
-    const START_YEAR = 2025;
-    const START_MONTH_INDEX0 = 0; // 2025年1月
+    // 記録データがある最初の月。これより前は選べないようにする。
+    const START_YEAR = 2026;
+    const START_MONTH_INDEX0 = 11; // 2026年12月
 
     let currentRecordsMap = {};
     let latestMenusCache = null;
@@ -147,6 +148,7 @@
             const dateKey = formatDateKey(year, monthIndex0, day);
             const dowIndex = new Date(year, monthIndex0, day).getDay();
             const info = evaluateRecordStatus(currentRecordsMap[dateKey]);
+            const isFuture = dateKey > todayKey;
 
             const btn = document.createElement("button");
             btn.type = "button";
@@ -154,8 +156,15 @@
                 "calendar-cell calendar-day" +
                 (dowIndex === 0 ? " is-sun" : dowIndex === 6 ? " is-sat" : "") +
                 (dateKey === todayKey ? " is-today" : "") +
+                (isFuture ? " is-future" : "") +
                 (info && info.isImportantComplete ? " is-important-complete" : "");
-            btn.setAttribute("aria-label", `${year}年${monthIndex0 + 1}月${day}日の記録を開く`);
+            btn.disabled = isFuture;
+            btn.setAttribute(
+                "aria-label",
+                isFuture
+                    ? `${year}年${monthIndex0 + 1}月${day}日はまだ選べません`
+                    : `${year}年${monthIndex0 + 1}月${day}日の記録を開く`
+            );
 
             const numSpan = document.createElement("span");
             numSpan.className = "calendar-day-num";
@@ -184,9 +193,11 @@
                 btn.appendChild(badgeWrap);
             }
 
-            btn.addEventListener("click", () => {
-                window.location.href = `log-input.html?date=${encodeURIComponent(dateKey)}`;
-            });
+            if (!isFuture) {
+                btn.addEventListener("click", () => {
+                    window.location.href = `log-input.html?date=${encodeURIComponent(dateKey)}`;
+                });
+            }
 
             gridEl.appendChild(btn);
         }
@@ -220,11 +231,14 @@
         }
 
         try {
+            const fetchJson = (url) =>
+                (typeof fetchWithTimeout === "function" ? fetchWithTimeout(url) : fetch(url))
+                    .then((r) => r.json());
             const promises = [
-                fetch(`${GAS_URL}?month=${encodeURIComponent(monthKey)}`).then((r) => r.json())
+                fetchJson(`${GAS_URL}?month=${encodeURIComponent(monthKey)}`)
             ];
             if (!latestMenusCache) {
-                promises.push(fetch(`${GAS_URL}?type=menus`).then((r) => r.json()));
+                promises.push(fetchJson(`${GAS_URL}?type=menus`));
             }
 
             const results = await Promise.all(promises);
