@@ -632,6 +632,9 @@ const initialDate =
     : (savedDate && /^\d{4}-\d{2}-\d{2}$/.test(savedDate) && savedDate >= today
         ? savedDate
         : today);
+// 記録データがある最初の月（2026年12月）から今日まで選べるようにする
+dateEl.min = "2026-12-01";
+dateEl.max = today;
 dateEl.value = initialDate;
 loadRecord(initialDate);
 
@@ -644,6 +647,7 @@ function checkDateRollover() {
   if (currentToday === lastKnownToday) return;
   const wasShowingToday = dateEl.value === lastKnownToday;
   lastKnownToday = currentToday;
+  dateEl.max = currentToday;
   if (!wasShowingToday) return;
   if (hasLogUserMutated) {
     statusEl.textContent = "日付が変わりました。入力内容を確認してから日付を切り替えてください。";
