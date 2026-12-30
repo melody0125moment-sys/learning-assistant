@@ -92,10 +92,26 @@ function persistMenus(list, onStatus) {
   return menuSaveQueue;
 }
 
+// GASはその日最初のアクセスなどで応答が遅かったり、まれに返ってこなかったり
+// する。いつまでも待ち続けないよう、時間切れを設ける。
+async function fetchWithTimeout(url, options, timeoutMs) {
+  const timeout = timeoutMs || 20000;
+  if (typeof AbortController === "undefined") {
+    return fetch(url, options);
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeout);
+  try {
+    return await fetch(url, Object.assign({}, options || {}, { signal: controller.signal }));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function fetchMenusFromSheet() {
   if (!GAS_URL || GAS_URL.includes("ここにGAS")) return null;
   try {
-    const res = await fetch(`${GAS_URL}?type=menus`);
+    const res = await fetchWithTimeout(`${GAS_URL}?type=menus`);
     const json = await res.json();
     if (json.ok && Array.isArray(json.menus)) {
       return sanitizeMenusForSave(json.menus);
@@ -200,7 +216,7 @@ async function persistCategoryData(dataObj) {
 async function fetchCategoryDataFromSheet() {
   if (!GAS_URL || GAS_URL.includes("ここにGAS")) return null;
   try {
-    const res = await fetch(`${GAS_URL}?type=categories`);
+    const res = await fetchWithTimeout(`${GAS_URL}?type=categories`);
     const json = await res.json();
     if (json.ok) {
       if (json.categoryData) {
