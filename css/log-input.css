@@ -59,6 +59,11 @@ input[type="date"] {
   flex: 1;
 }
 
+.priority-count {
+  margin-left: 8px;
+  color: #1f5c3e;
+}
+
 .item-stack {
   display: flex;
   flex-direction: column;

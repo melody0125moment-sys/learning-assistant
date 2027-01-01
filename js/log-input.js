@@ -9,6 +9,7 @@ const dateEl = document.getElementById("log-date");
 const hoursEl = document.getElementById("study-hours");
 const minsEl = document.getElementById("study-mins");
 const priorityListEl = document.getElementById("priority-list");
+const priorityCountEl = document.getElementById("priority-count");
 const extraListEl = document.getElementById("extra-list");
 const freeMemoEl = document.getElementById("free-memo");
 const saveBtn = document.getElementById("save-btn");
@@ -143,6 +144,14 @@ function syncOverflowItems() {
 
 function renderPriority() {
   priorityListEl.innerHTML = "";
+
+  if (priorityCountEl) {
+    const achievedCount = activeMenus.filter(
+      (item) => Number(counts[item.id] || 0) >= Number(item.targetQty || 0)
+    ).length;
+    priorityCountEl.textContent =
+      activeMenus.length > 0 ? `${achievedCount}/${activeMenus.length}` : "";
+  }
 
   if (activeMenus.length === 0) {
     const msg = document.createElement("p");
