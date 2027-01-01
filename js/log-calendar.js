@@ -110,9 +110,7 @@
         const isAllComplete = totalCount > 0 && achievedCount >= totalCount;
         const isImportantComplete = importantTotal > 0 && importantAchieved >= importantTotal;
 
-        const subText = isImportantComplete
-            ? "重要項目達成"
-            : `（${achievedCount}項目達成）`;
+        const subText = `${achievedCount}項目達成`;
 
         return {
             achievedCount,
@@ -176,10 +174,8 @@
                 badgeWrap.className = "calendar-badge";
 
                 const topLine = document.createElement("span");
-                topLine.className =
-                    "calendar-badge-main" +
-                    (info.isImportantComplete ? " is-important-text" : "");
-                // スマホは「〇項目」だけ、PCは「（〇項目達成）」または「重要項目達成」
+                topLine.className = "calendar-badge-main";
+                // スマホは「〇項目」、PCは「〇項目達成」だけ
                 topLine.textContent = isMobile ? `${info.achievedCount}項目` : info.subText;
                 badgeWrap.appendChild(topLine);
 
