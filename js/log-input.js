@@ -150,7 +150,7 @@ function renderPriority() {
       (item) => Number(counts[item.id] || 0) >= Number(item.targetQty || 0)
     ).length;
     priorityCountEl.textContent =
-      activeMenus.length > 0 ? `${achievedCount}/${activeMenus.length}` : "";
+      activeMenus.length > 0 ? `${achievedCount}項目達成` : "";
   }
 
   if (activeMenus.length === 0) {

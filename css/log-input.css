@@ -59,9 +59,18 @@ input[type="date"] {
   flex: 1;
 }
 
+.priority-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .priority-count {
-  margin-left: 8px;
+  flex: 0 0 auto;
   color: #1f5c3e;
+  font-size: 0.9rem;
+  font-weight: 700;
 }
 
 .item-stack {
