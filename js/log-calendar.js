@@ -110,13 +110,10 @@
         const isAllComplete = totalCount > 0 && achievedCount >= totalCount;
         const isImportantComplete = importantTotal > 0 && importantAchieved >= importantTotal;
 
-        let subText = `（${achievedCount}項目達成）`;
-        if (isImportantComplete) {
-            subText = "重要項目達成";
-        }
+        const subText = isImportantComplete ? "重要項目達成" : "";
 
         return {
-            topText: "記録済",
+            topText: `${achievedCount}/${totalCount}`,
             subText,
             isImportantComplete
         };
@@ -181,7 +178,7 @@
                 topLine.textContent = info.topText;
                 badgeWrap.appendChild(topLine);
 
-                if (!isMobile) {
+                if (!isMobile && info.subText) {
                     const subLine = document.createElement("span");
                     subLine.className =
                         "calendar-badge-sub" +
