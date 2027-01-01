@@ -176,19 +176,12 @@
                 badgeWrap.className = "calendar-badge";
 
                 const topLine = document.createElement("span");
-                topLine.className = "calendar-badge-main";
-                // スマホは達成項目数だけ、PCは前と同じ「記録済」＋内訳
-                topLine.textContent = isMobile ? `${info.achievedCount}項目` : "記録済";
+                topLine.className =
+                    "calendar-badge-main" +
+                    (info.isImportantComplete ? " is-important-text" : "");
+                // スマホは「〇項目」だけ、PCは「（〇項目達成）」または「重要項目達成」
+                topLine.textContent = isMobile ? `${info.achievedCount}項目` : info.subText;
                 badgeWrap.appendChild(topLine);
-
-                if (!isMobile) {
-                    const subLine = document.createElement("span");
-                    subLine.className =
-                        "calendar-badge-sub" +
-                        (info.isImportantComplete ? " is-important-text" : "");
-                    subLine.textContent = info.subText;
-                    badgeWrap.appendChild(subLine);
-                }
 
                 btn.appendChild(badgeWrap);
             }
