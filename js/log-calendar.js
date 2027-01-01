@@ -1,11 +1,12 @@
 (() => {
     const yearSelectEl = document.getElementById("cal-year");
     const monthSelectEl = document.getElementById("cal-month");
-    const headingEl = document.getElementById("cal-heading");
+    const prevBtnEl = document.getElementById("cal-prev");
+    const nextBtnEl = document.getElementById("cal-next");
     const gridEl = document.getElementById("calendar-grid");
     const statusEl = document.getElementById("cal-status");
 
-    if (!yearSelectEl || !monthSelectEl || !headingEl || !gridEl) {
+    if (!yearSelectEl || !monthSelectEl || !gridEl) {
         return;
     }
 
@@ -122,7 +123,6 @@
     }
 
     function renderCalendar(year, monthIndex0) {
-        headingEl.textContent = `${year}年${monthIndex0 + 1}月`;
         gridEl.innerHTML = "";
 
         const now = new Date();
@@ -203,7 +203,16 @@
         }
     }
 
+    function updateNavButtons(year, monthIndex0) {
+        const maxYM = getMaxYearMonth();
+        const isStartMonth = year === START_YEAR && monthIndex0 === START_MONTH_INDEX0;
+        const isCurrentMonth = year === maxYM.year && monthIndex0 === maxYM.monthIndex0;
+        if (prevBtnEl) prevBtnEl.disabled = isStartMonth;
+        if (nextBtnEl) nextBtnEl.disabled = isCurrentMonth;
+    }
+
     async function fetchMonthData(year, monthIndex0) {
+        updateNavButtons(year, monthIndex0);
         const fetchId = ++monthFetchSeq;
         const monthKey = formatMonthKey(year, monthIndex0);
         const cacheKey = `study_log_month_${monthKey}`;
@@ -280,8 +289,27 @@
         fetchMonthData(y, m);
     }
 
+    function moveMonth(delta) {
+        const y = Number(yearSelectEl.value);
+        const m = Number(monthSelectEl.value);
+        const target = new Date(y, m + delta, 1);
+        const targetYear = target.getFullYear();
+        const targetMonth = target.getMonth();
+
+        const maxYM = getMaxYearMonth();
+        const targetKey = targetYear * 12 + targetMonth;
+        const startKey = START_YEAR * 12 + START_MONTH_INDEX0;
+        const maxKey = maxYM.year * 12 + maxYM.monthIndex0;
+        if (targetKey < startKey || targetKey > maxKey) return;
+
+        initYearMonthSelects(targetYear, targetMonth);
+        fetchMonthData(targetYear, targetMonth);
+    }
+
     yearSelectEl.addEventListener("change", handleYearChange);
     monthSelectEl.addEventListener("change", handleMonthChange);
+    if (prevBtnEl) prevBtnEl.addEventListener("click", () => moveMonth(-1));
+    if (nextBtnEl) nextBtnEl.addEventListener("click", () => moveMonth(1));
 
     const today = new Date();
     initYearMonthSelects(today.getFullYear(), today.getMonth());

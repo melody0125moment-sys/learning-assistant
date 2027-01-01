@@ -25,21 +25,33 @@
     </div>
 
     <div class="card">
-      <div class="calendar-picker">
-        <div class="calendar-picker-group">
-          <select id="cal-year" aria-label="年"></select>
-          <span>年</span>
+      <div class="calendar-nav">
+        <button id="cal-prev" type="button" class="calendar-nav-btn" aria-label="前の月">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
+        </button>
+
+        <div class="calendar-picker">
+          <div class="calendar-picker-group">
+            <select id="cal-year" aria-label="年"></select>
+            <span>年</span>
+          </div>
+
+          <div class="calendar-picker-group">
+            <select id="cal-month" aria-label="月"></select>
+            <span>月</span>
+          </div>
         </div>
 
-        <div class="calendar-picker-group">
-          <select id="cal-month" aria-label="月"></select>
-          <span>月</span>
-        </div>
+        <button id="cal-next" type="button" class="calendar-nav-btn" aria-label="次の月">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
+        </button>
       </div>
-    </div>
-
-    <div class="card">
-      <h2 id="cal-heading"></h2>
       <div id="calendar-grid" class="calendar-grid"></div>
       <p id="cal-status" class="list-footer-note"></p>
       <div class="calendar-legend" aria-label="カレンダーの色凡例">
