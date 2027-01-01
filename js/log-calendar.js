@@ -110,10 +110,12 @@
         const isAllComplete = totalCount > 0 && achievedCount >= totalCount;
         const isImportantComplete = importantTotal > 0 && importantAchieved >= importantTotal;
 
-        const subText = isImportantComplete ? "重要項目達成" : "";
+        const subText = isImportantComplete
+            ? "重要項目達成"
+            : `（${achievedCount}項目達成）`;
 
         return {
-            topText: `${achievedCount}/${totalCount}`,
+            achievedCount,
             subText,
             isImportantComplete
         };
@@ -175,10 +177,11 @@
 
                 const topLine = document.createElement("span");
                 topLine.className = "calendar-badge-main";
-                topLine.textContent = info.topText;
+                // スマホは達成項目数だけ、PCは前と同じ「記録済」＋内訳
+                topLine.textContent = isMobile ? `${info.achievedCount}項目` : "記録済";
                 badgeWrap.appendChild(topLine);
 
-                if (!isMobile && info.subText) {
+                if (!isMobile) {
                     const subLine = document.createElement("span");
                     subLine.className =
                         "calendar-badge-sub" +
